@@ -1,0 +1,25 @@
+# Tema do Organizador Financeiro (design D16). Trocar a paleta = editar só este arquivo.
+# Não habilitar enableAgentApi aqui (ver .agents/README.md).
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#8B5E3C"
+linkColor = "#8B5E3C"
+backgroundColor = "#FAF7F2"
+secondaryBackgroundColor = "#EFE6DA"
+textColor = "#2B2118"
+borderColor = "#D9CBB8"
+font = "sans-serif"
+baseRadius = "0.5rem"
+showWidgetBorder = true
+greenColor = "#2E7D32"
+redColor = "#C62828"
