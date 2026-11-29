@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "streamlit": {
+      "type": "http",
+      "url": "http://localhost:8501/_stcore/agent/mcp"
+    }
+  }
+}
