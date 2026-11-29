@@ -1,0 +1,15 @@
+Etapa 1: Organizador financeiro para marcenaria
+
+Usuário principal: Financeiro / Stakeholder: CEO / Devedores
+
+Problema: A marcenaria tem problemas em manter seu fluxo de caixa de maneira organizada e planejada, gerando imprevistos financeiros e gargalos no processo devido à falta de organização e previsibilidade. Desta forma, é necessária uma solução que auxilie na previsibilidade do caixa, organizando custos fixos e variáveis, junto à expectativa de pagamentos dos clientes em débito.
+
+Escopo: Organização e planejamento de:
+- Lucro esperado mensal
+- Custo fixo mensal
+- Custo variável mensal
+- Débitos à receber
+- Despesas variadas
+
+Demais itens que não correspondam aos listados acima não serão considerados, inclusive outras fontes de renda e despesa, integração com sistemas de pagamento e fontes de dados. Todos os dados devem ser preenchidos manualmente.
+

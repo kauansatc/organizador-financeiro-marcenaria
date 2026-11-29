@@ -1,0 +1,17 @@
+﻿ID,Cartao,Prioridade,Esforco estimado,Lista inicial,Descricao/observacoes
+B01,Validar regras e fórmula do lucro esperado com Financeiro e CEO,Must,3 h,A fazer,Dependência crítica; definir fórmula e entradas consideradas.
+B02,Definir campos obrigatórios e regras de validação dos lançamentos,Must,2 h,Backlog,Após entrevista com Financeiro.
+B03,"Estruturar projeto, persistência e modelo de dados",Must,5 h,Backlog,Base para os cadastros.
+B04,Implementar cadastro de custos fixos,Must,4 h,Backlog,"Descrição, valor e mês."
+B05,Implementar cadastro de custos variáveis,Must,4 h,Backlog,"Descrição, valor e mês."
+B06,Implementar cadastro de despesas variadas,Must,3 h,Backlog,"Descrição, valor e mês."
+B07,Implementar cadastro de débitos a receber,Must,5 h,Backlog,"Cliente, valor e previsão de pagamento."
+B08,Implementar consulta de lançamentos por mês e categoria,Must,4 h,Backlog,Exibir dados cadastrados.
+B09,Implementar resumo mensal de custos e valores a receber,Must,5 h,Backlog,Totais separados por categoria.
+B10,Implementar cálculo e exibição do lucro esperado,Must,4 h,Backlog,Usar fórmula aprovada pelos stakeholders.
+B11,Implementar edição e exclusão de lançamentos,Should,4 h,Backlog,Com confirmação de exclusão.
+B12,Atualizar situação de débitos e tratar recebimentos,Should,4 h,Backlog,Confirmar pagamento parcial/atraso na entrevista.
+B13,Implementar autenticação e permissões básicas,Should,5 h,Backlog,Acesso restrito às informações financeiras.
+B14,Executar testes funcionais e corrigir defeitos,Must,6 h,Backlog,Testar critérios de aceitação e cálculos.
+B15,"Validar usabilidade, compatibilidade e desempenho",Should,4 h,Backlog,Teste com usuários e ambiente definido.
+B16,Preparar documentação e demonstração final,Must,3 h,Backlog,"Manual breve, evidências e apresentação."
