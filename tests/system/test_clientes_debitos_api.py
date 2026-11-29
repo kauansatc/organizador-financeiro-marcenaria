@@ -130,3 +130,20 @@ def test_ceo_403(api, ceo):
     assert api.post("/clientes", json={"nome": "X"}, headers=ceo).status_code == 403
     assert api.get("/debitos", params={"mes": "2026-12"}, headers=ceo).status_code == 403
     assert api.patch("/debitos/1/situacao", json={"status": "RECEBIDO"}, headers=ceo).status_code == 403
+
+
+def test_atrasados_de_todos_os_meses(api, financeiro, ceo, cliente):
+    # `hoje` fixo em 28/11/2026 (tests/system/conftest.py)
+    criar = lambda **c: api.post("/debitos", json=debito(cliente["id"], **c), headers=financeiro).json()
+    outubro = criar(descricao="Outubro", previsao_pagamento="2026-10-10")
+    criar(descricao="Hoje", previsao_pagamento="2026-11-28")
+    recebido = criar(descricao="Recebido", previsao_pagamento="2026-09-01")
+    api.patch(f"/debitos/{recebido['id']}/situacao", json={"status": "RECEBIDO"}, headers=financeiro)
+
+    resposta = api.get("/debitos/atrasados", headers=financeiro)
+    assert resposta.status_code == 200
+    assert [(d["id"], d["atrasado"], d["mes_referencia"]) for d in resposta.json()] == [(outubro["id"], True, "2026-10")]
+    assert api.get("/debitos/atrasados", params={"cliente_id": 999}, headers=financeiro).json() == []
+
+    assert api.get("/debitos/atrasados", headers=ceo).status_code == 403
+    assert api.get("/debitos/atrasados").status_code == 401

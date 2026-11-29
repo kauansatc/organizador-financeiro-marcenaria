@@ -85,6 +85,12 @@ class ServicoClientesDebitos:
         nomes = dict(self.clientes.listar())
         return [self._detalhar(d, nomes) for d in debitos]
 
+    def listar_atrasados(self, cliente_id: int | None = None) -> list[DebitoDetalhado]:
+        """Débitos atrasados de todos os meses, do mais antigo para o mais recente."""
+        nomes = dict(self.clientes.listar())
+        detalhados = [self._detalhar(d, nomes) for d in self.debitos.listar_atrasados(self.hoje, cliente_id)]
+        return [d for d in detalhados if d.atrasado]  # a regra continua no domínio (esta_atrasado)
+
     def obter_debito(self, id: int) -> DebitoDetalhado:
         return self._detalhar(self._obter(id))
 

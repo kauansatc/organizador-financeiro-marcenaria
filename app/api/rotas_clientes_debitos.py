@@ -60,6 +60,12 @@ def listar_debitos(
     return [_debito(d) for d in ServicoClientesDebitos(db, hoje).listar_debitos(mes, cliente_id, status)]
 
 
+@router.get("/debitos/atrasados")
+def listar_atrasados(db: SessaoDB, hoje: Hoje, cliente_id: int | None = None) -> list[SaidaDebito]:
+    """Débitos pendentes com previsão vencida, de qualquer mês (mais antigo primeiro)."""
+    return [_debito(d) for d in ServicoClientesDebitos(db, hoje).listar_atrasados(cliente_id)]
+
+
 @router.post("/debitos", status_code=status.HTTP_201_CREATED)
 def cadastrar_debito(dados: EntradaDebito, db: SessaoDB, hoje: Hoje) -> SaidaDebito:
     return _debito(ServicoClientesDebitos(db, hoje).cadastrar_debito(**dados.model_dump()))

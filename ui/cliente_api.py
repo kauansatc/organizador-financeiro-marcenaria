@@ -39,6 +39,9 @@ class ClienteAPI:
     def logout(self) -> None:
         self._chamar("POST", "/auth/logout")
 
+    def eu(self) -> dict:
+        return self._chamar("GET", "/auth/me")
+
     # lançamentos de despesa
     def listar_lancamentos(self, mes: str, categoria: str | None = None) -> list[dict]:
         params = {"mes": mes} | ({"categoria": categoria} if categoria else {})
@@ -74,6 +77,10 @@ class ClienteAPI:
         if status:
             params["status"] = status
         return self._chamar("GET", "/debitos", params=params)
+
+    def listar_atrasados(self, cliente_id: int | None = None) -> list[dict]:
+        params = {} if cliente_id is None else {"cliente_id": cliente_id}
+        return self._chamar("GET", "/debitos/atrasados", params=params)
 
     def criar_debito(self, dados: dict) -> dict:
         return self._chamar("POST", "/debitos", json=dados)

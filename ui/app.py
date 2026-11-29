@@ -1,6 +1,7 @@
 """Entrada da interface Streamlit (camada de Apresentação).
 
 Execução: `make ui` (a API precisa estar rodando: `make api`), ou `make run` para as duas.
+O servidor é `ui/servidor.py`, que acrescenta as rotas /entrar e /sair a este script.
 """
 
 import sys
@@ -12,39 +13,37 @@ import streamlit as st
 
 from ui import cliente_api, componentes, formatos
 from ui.cliente_api import ErroAPI
+from ui.sessao_web import COOKIE
 
 st.set_page_config(page_title="Organizador financeiro", page_icon=":material/carpenter:", layout="wide")
 componentes.mostrar_avisos()
 
-if "token" not in st.session_state:
-    st.title(":material/carpenter: Organizador financeiro")
-    st.caption("Marcenaria · acesso restrito")
-    with st.form("login", border=True, width=420):
-        login = st.text_input("Login", key="login_usuario")
-        senha = st.text_input("Senha", type="password", key="login_senha")
-        if st.form_submit_button("Entrar", type="primary", width="stretch"):
-            try:
-                resposta = cliente_api.ClienteAPI().login(login, senha)
-            except ErroAPI as erro:
+if "usuario" not in st.session_state:
+    # Sessão vem do cookie gravado por /entrar (ui/sessao_web.py) e é validada na API
+    # uma vez por sessão do navegador. Recarregar a página (F5) não perde o login.
+    token = st.session_state.get("token") or st.context.cookies.get(COOKIE)
+    usuario = None
+    if token:
+        try:
+            usuario = cliente_api.ClienteAPI(token).eu()
+        except ErroAPI as erro:
+            if erro.status != 401:  # API fora do ar etc.: não é caso de novo login
                 st.error(erro.mensagem, icon=":material/error:")
-            else:
-                st.session_state["token"] = resposta["token"]
-                st.session_state["usuario"] = resposta["usuario"]
-                st.rerun()
-    st.stop()
+                st.stop()
+    if usuario is None:
+        componentes.pedir_novo_login("Sua sessão expirou ou não foi iniciada.")
+    st.session_state["token"] = token
+    st.session_state["usuario"] = usuario
 
 usuario = st.session_state["usuario"]
 
 with st.sidebar:
     st.markdown(f"**{usuario['nome']}**")
-    st.caption(formatos.ROTULOS_PERFIL[usuario["perfil"]])
+    perfil = formatos.ROTULOS_PERFIL[usuario["perfil"]]
+    if perfil != usuario["nome"]:  # evita "CEO / CEO"
+        st.caption(perfil)
     if st.button("Sair", icon=":material/logout:", width="stretch"):
-        try:
-            cliente_api.conectar().logout()
-        except ErroAPI:
-            pass  # sessão já inválida: basta limpar o estado local
-        componentes.encerrar_sessao()
-        st.rerun()
+        componentes.ir_para("/sair")  # a rota encerra a sessão na API e apaga o cookie
 
 resumo = st.Page("paginas/resumo.py", title="Resumo mensal", icon=":material/monitoring:")
 if usuario["perfil"] == "FINANCEIRO":

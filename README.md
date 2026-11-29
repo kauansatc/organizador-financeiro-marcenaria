@@ -30,6 +30,11 @@ Outros comandos:
 | `make api` / `make ui` | Sobe só a API ou só a interface |
 | `make test` | Roda toda a suíte de testes |
 
+- **Login e sessão:**
+  - O login fica em `/entrar`, uma página simples servida pelo mesmo servidor da interface (`ui/servidor.py`). Ela grava o cookie `organizador_sessao` (HttpOnly, SameSite=Lax, válido por 8 h), que JavaScript não consegue ler e que nunca aparece na URL.
+  - Recarregar a página ou abrir outra aba mantém o login. "Sair" passa por `/sair`, que encerra a sessão na API e apaga o cookie.
+  - Rodar `streamlit run ui/app.py` direto abre a interface sem essas rotas: use `make ui`.
+- **HTTPS:** com a interface atrás de HTTPS, defina `ORGANIZADOR_COOKIE_SEGURO=1` para marcar o cookie como `Secure`.
 - **Senhas próprias:** defina `ORGANIZADOR_SENHA_FINANCEIRO` e `ORGANIZADOR_SENHA_CEO` antes do `make seed`. As senhas de demonstração servem apenas para uso local.
 - **Outro banco:** `ORGANIZADOR_DB_URL` (por exemplo `sqlite:////tmp/teste.db`).
 - **API em outro endereço:** `ORGANIZADOR_API_URL` (padrão `http://localhost:8000`).
@@ -55,7 +60,7 @@ Arquitetura em camadas, monolito modular (Etapa 5). Cada camada é uma pasta, e 
 
 | Módulo (Etapa 5 §4) | Serviço | Rotas | Tela |
 |---|---|---|---|
-| Autenticação e Acesso | `app/aplicacao/autenticacao.py` | `app/api/rotas_auth.py`, `app/api/deps.py` | `ui/app.py` (login, menu por perfil) |
+| Autenticação e Acesso | `app/aplicacao/autenticacao.py` | `app/api/rotas_auth.py`, `app/api/deps.py` | `ui/sessao_web.py` (`/entrar`, `/sair`, cookie), `ui/app.py` (menu por perfil) |
 | Despesas | `app/aplicacao/despesas.py` | `app/api/rotas_despesas.py` | `ui/paginas/lancamentos.py` |
 | Clientes e Débitos | `app/aplicacao/clientes_debitos.py` | `app/api/rotas_clientes_debitos.py` | `ui/paginas/clientes_debitos.py` |
 | Consolidação Mensal | `app/aplicacao/consolidacao.py` | `app/api/rotas_resumo.py` | `ui/paginas/resumo.py` |
@@ -128,6 +133,7 @@ Registre-as na seção "o que mudou" do relatório final (Etapa 8). O detalhe de
 | Etapa 4 §5 / RNF03 | Permissões a definir | CEO vê só o resumo e o lucro; Financeiro faz todo o resto | Casos de uso da Etapa 4 |
 | Etapa 2 §7 / RN02 | Fórmula do lucro a validar | Fórmula provisória, exibida com essa indicação | B01 continua pendente |
 | Etapa 2 RN03 / B12 | Pagamento parcial e atraso a definir | Atraso calculado (pendente com previsão vencida); parcial fora desta versão | Atraso não exige mudar o modelo; parcial exigiria uma tabela nova |
+| Etapa 5 §4 (Apresentação) | Login como tela da interface | Página `/entrar` fora do Streamlit e sessão em cookie HttpOnly | O Streamlit não grava cookies; sem isso, recarregar a página desconectava o usuário |
 | — | Cadastro de cliente sem requisito próprio | Cadastro mínimo; exclusão bloqueada se houver débitos | O CT-02 exige "cliente existente" |
 
 ## Ferramentas para agentes de código

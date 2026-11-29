@@ -68,3 +68,29 @@ def test_filtros_de_debitos(db_session):
     assert [d.descricao for d in repo.listar(mes="2026-12", cliente_id=a)] == ["D1", "D2"]
     assert [d.descricao for d in repo.listar(status=StatusDebito.RECEBIDO)] == ["D4"]
     assert [d.descricao for d in repo.listar(mes="2027-01")] == ["D3"]
+
+
+def test_atrasados_de_todos_os_meses(db_session):
+    from app.aplicacao.clientes_debitos import ServicoClientesDebitos
+
+    clientes = ClienteRepo(db_session)
+    a, _ = clientes.criar("A")
+    b, _ = clientes.criar("B")
+    repo = DebitoRepo(db_session)
+    hoje = date(2026, 11, 28)
+    repo.criar(validar_debito(a, "Outubro", "10", date(2026, 10, 10)))
+    repo.criar(validar_debito(b, "Setembro", "20", date(2026, 9, 5)))
+    repo.criar(validar_debito(a, "Vence hoje", "10", hoje))
+    repo.criar(validar_debito(a, "Futuro", "10", date(2026, 12, 1)))
+    recebido = repo.criar(validar_debito(a, "Recebido vencido", "10", date(2026, 10, 1)))
+    recebido.status = StatusDebito.RECEBIDO
+    repo.atualizar(recebido)
+
+    assert [d.descricao for d in repo.listar_atrasados(hoje)] == ["Setembro", "Outubro"]
+    assert [d.descricao for d in repo.listar_atrasados(hoje, cliente_id=a)] == ["Outubro"]
+
+    detalhados = ServicoClientesDebitos(db_session, hoje).listar_atrasados()
+    assert [(d.debito.descricao, d.cliente_nome, d.atrasado) for d in detalhados] == [
+        ("Setembro", "B", True),
+        ("Outubro", "A", True),
+    ]

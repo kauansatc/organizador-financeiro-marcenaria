@@ -11,7 +11,7 @@ api = cliente_api.conectar()
 MESES = formatos.opcoes_de_mes(date.today())
 MES_ATUAL = formatos.mes_iso(date.today())
 
-st.title("Resumo mensal")
+st.title("Resumo mensal", anchor=False)
 mes = st.selectbox("Mês", MESES, index=MESES.index(MES_ATUAL), format_func=formatos.mes, key="resumo_mes", width=200)
 
 r = componentes.chamar(api.resumo, mes)
@@ -22,9 +22,16 @@ despesas = sum(
     (Decimal(r[k]) for k in ("total_custos_fixos", "total_custos_variaveis", "total_despesas_variadas")), Decimal("0")
 )
 
-componentes.metrica_lucro(r["lucro_esperado"], r["formula_lucro"])
+anterior = formatos.mes_anterior(mes)
+r_anterior = componentes.chamar(api.resumo, anterior)  # mesma fórmula, calculada pela API
+componentes.metrica_lucro(
+    r["lucro_esperado"],
+    r["formula_lucro"],
+    None if r_anterior is None else r_anterior["lucro_esperado"],
+    anterior,
+)
 
-st.subheader("Recebimentos previstos")
+st.subheader("Recebimentos previstos", anchor=False)
 with st.grid(4, gap="small"):
     st.metric("Previsto no mês", formatos.moeda(r["total_recebimentos_previstos"]), border=True, height="stretch")
     st.metric("Recebido", formatos.moeda(r["total_recebido"]), border=True, height="stretch")
@@ -42,7 +49,7 @@ if r["quantidade_atrasados"]:
         icon=":material/warning:",
     )
 
-st.subheader("Despesas")
+st.subheader("Despesas", anchor=False)
 with st.grid(4, gap="small"):
     st.metric("Custos fixos", formatos.moeda(r["total_custos_fixos"]), border=True, height="stretch")
     st.metric("Custos variáveis", formatos.moeda(r["total_custos_variaveis"]), border=True, height="stretch")

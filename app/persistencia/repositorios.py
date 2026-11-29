@@ -212,6 +212,17 @@ class DebitoRepo:
         q = q.order_by(DebitoModelo.previsao_pagamento, DebitoModelo.id)
         return [self._dominio(m) for m in self.s.scalars(q)]
 
+    def listar_atrasados(self, hoje: date, cliente_id: int | None = None) -> list[DebitoAReceber]:
+        """Pendentes com previsão anterior a `hoje`, de qualquer mês (pré-filtro da regra `esta_atrasado`)."""
+        q = select(DebitoModelo).where(
+            DebitoModelo.status == StatusDebito.PENDENTE.value,
+            DebitoModelo.previsao_pagamento < hoje,
+        )
+        if cliente_id is not None:
+            q = q.where(DebitoModelo.cliente_id == cliente_id)
+        q = q.order_by(DebitoModelo.previsao_pagamento, DebitoModelo.id)
+        return [self._dominio(m) for m in self.s.scalars(q)]
+
     def atualizar(self, d: DebitoAReceber) -> DebitoAReceber | None:
         m = self.s.get(DebitoModelo, d.id)
         if m is None:

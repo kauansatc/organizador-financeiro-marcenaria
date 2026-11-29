@@ -32,6 +32,19 @@ def api_falsa():
             "atrasado": True,
         }
     ]
+    falsa.listar_atrasados.return_value = [
+        {
+            "id": 9,
+            "cliente_id": 7,
+            "cliente_nome": "Móveis Silva",
+            "descricao": "Mesa de outubro",
+            "valor": "750.00",
+            "previsao_pagamento": "2026-10-10",
+            "mes_referencia": "2026-10",
+            "status": "PENDENTE",
+            "atrasado": True,
+        }
+    ]
     falsa.resumo.return_value = {
         "mes_referencia": "2026-11",
         "total_custos_fixos": "2800.00",

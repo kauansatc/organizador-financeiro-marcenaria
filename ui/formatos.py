@@ -29,6 +29,18 @@ def moeda(valor: Decimal | str | int) -> str:
     return f"{sinal}R$ {milhares},{centavos}"
 
 
+def moeda_com_sinal(valor: Decimal | str | int) -> str:
+    """Variações: `"+R$ 729,55"`, `"-R$ 100,00"`, `"R$ 0,00"`."""
+    texto = moeda(valor)
+    return f"+{texto}" if Decimal(str(valor)) > 0 else texto
+
+
+def mes_anterior(mes_referencia: str) -> str:
+    """`"2026-01"` -> `"2025-12"`."""
+    ano, m = map(int, mes_referencia.split("-"))
+    return f"{ano - 1:04d}-12" if m == 1 else f"{ano:04d}-{m - 1:02d}"
+
+
 def mes(mes_referencia: str) -> str:
     """`"2026-11"` -> `"nov/2026"`."""
     ano, m = mes_referencia.split("-")

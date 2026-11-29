@@ -31,3 +31,18 @@ def test_opcoes_de_mes_atravessa_ano():
         "2026-12",
         "2027-01",
     ]
+
+
+def test_moeda_com_sinal():
+    from ui.formatos import moeda_com_sinal
+
+    assert moeda_com_sinal("729.55") == "+R$ 729,55"
+    assert moeda_com_sinal("-100") == "-R$ 100,00"
+    assert moeda_com_sinal("0") == "R$ 0,00"
+
+
+def test_mes_anterior_vira_o_ano():
+    from ui.formatos import mes_anterior
+
+    assert mes_anterior("2026-11") == "2026-10"
+    assert mes_anterior("2026-01") == "2025-12"
