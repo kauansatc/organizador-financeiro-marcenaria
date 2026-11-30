@@ -3,8 +3,20 @@ from tests.ui.conftest import FINANCEIRO, abrir
 PAGINA = "paginas/lancamentos.py"
 
 
+def selecionar(at, linha: int = 0):
+    """AppTest não clica no canvas da tabela; a seleção entra pelo estado do widget."""
+    at.session_state["tabela_lanc_0"] = {"selection": {"rows": [linha], "columns": [], "cells": []}}
+    at.run()
+
+
 def excluir(at):
-    at.menu_button(key="menu_lanc_1").click("Excluir").run()
+    selecionar(at)
+    at.button(key="excluir_lanc").click().run()
+
+
+def editar(at):
+    selecionar(at)
+    at.button(key="editar_lanc").click().run()
 
 
 def test_def03_cancelar_nao_exclui(api_falsa):
@@ -25,12 +37,20 @@ def test_confirmar_exclui(api_falsa):
     api_falsa.excluir_lancamento.assert_called_once_with(1)
 
 
-def test_lista_mostra_lancamento_formatado(api_falsa):
+def test_lista_mostra_lancamento_em_tabela(api_falsa):
     at = abrir(FINANCEIRO, PAGINA)
-    textos = [m.value for m in at.markdown]
-    assert "**Aluguel**" in textos
-    assert "**R$ 2.500,00**" in textos
-    assert "Custo fixo" in [c.value for c in at.caption]  # sem repetir o mês
+    df = at.dataframe[0].value
+    assert list(df.columns) == ["Descrição", "Categoria", "Valor"]  # sem repetir o mês
+    assert df.iloc[0].tolist() == ["Aluguel", "Custo fixo", 2500.0]
+    assert "Total R$ 2.500,00" in [m.value for m in at.markdown]
+    assert at.button(key="excluir_lanc").disabled  # nada selecionado
+
+
+def test_lista_vazia(api_falsa):
+    api_falsa.listar_lancamentos.return_value = []
+    at = abrir(FINANCEIRO, PAGINA)
+    assert "Nenhum lançamento para o filtro selecionado." in [m.value for m in at.markdown]
+    assert not at.dataframe
 
 
 def test_obrigatorios_vazios_listados_sem_chamar_api(api_falsa):
@@ -43,7 +63,7 @@ def test_obrigatorios_vazios_listados_sem_chamar_api(api_falsa):
 
 def test_editar_abre_dialogo_preenchido_e_fechar_nao_altera(api_falsa):
     at = abrir(FINANCEIRO, PAGINA)
-    at.menu_button(key="menu_lanc_1").click("Editar").run()
+    editar(at)
     assert at.text_input(key="editar_1_valor").value == "2500,00"
     at.text_input(key="editar_1_valor").input("1,00")
     # AppTest não fecha diálogos; fechar = on_dismiss=encerrar_edicao, que remove o pedido
@@ -55,7 +75,7 @@ def test_editar_abre_dialogo_preenchido_e_fechar_nao_altera(api_falsa):
 
 def test_salvar_edicao_chama_api(api_falsa):
     at = abrir(FINANCEIRO, PAGINA)
-    at.menu_button(key="menu_lanc_1").click("Editar").run()
+    editar(at)
     at.text_input(key="editar_1_valor").input("2600,00")
     next(b for b in at.button if b.label == "Salvar alterações").click().run()
     api_falsa.editar_lancamento.assert_called_once()

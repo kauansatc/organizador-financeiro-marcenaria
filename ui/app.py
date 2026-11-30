@@ -21,14 +21,16 @@ componentes.mostrar_avisos()
 if "usuario" not in st.session_state:
     # Sessão vem do cookie gravado por /entrar (ui/sessao_web.py) e é validada na API
     # uma vez por sessão do navegador. Recarregar a página (F5) não perde o login.
-    token = st.session_state.get("token") or st.context.cookies.get(COOKIE)
+    cookie = st.context.cookies.get(COOKIE)
+    # só texto é token; no AppTest o contexto do cliente é simulado e devolve outro objeto
+    token = st.session_state.get("token") or (cookie if isinstance(cookie, str) else None)
     usuario = None
     if token:
         try:
             usuario = cliente_api.ClienteAPI(token).eu()
         except ErroAPI as erro:
             if erro.status != 401:  # API fora do ar etc.: não é caso de novo login
-                st.error(erro.mensagem, icon=":material/error:")
+                st.error(erro.mensagem)
                 st.stop()
     if usuario is None:
         componentes.pedir_novo_login("Sua sessão expirou ou não foi iniciada.")

@@ -12,9 +12,30 @@ def test_resumo_formatado(api_falsa):
     at = abrir(CEO)
     m = metricas(at)
     assert m["Lucro esperado"] == "R$ 1.229,55"
-    assert m["Custos fixos"] == "R$ 2.800,00"
-    assert m["Previsto no mês"] == "R$ 5.000,00"
+    assert m["Recebimentos previstos"] == "R$ 5.000,00"
+    assert m["Total de despesas"] == "R$ 3.770,45"
     assert any("Fórmula provisória" in c.value for c in at.caption)
+
+
+def test_tres_indicadores_na_ordem(api_falsa):
+    at = abrir(CEO)
+    assert [m.label for m in at.metric] == ["Lucro esperado", "Recebimentos previstos", "Total de despesas"]
+
+
+def test_detalhamento_com_os_valores_da_api(api_falsa):
+    at = abrir(CEO)
+    tabela = at.dataframe[0].value
+    assert dict(zip(tabela["Item"], tabela["Valor"])) == {
+        "Custos fixos": 2800.00,
+        "Custos variáveis": 820.45,
+        "Despesas variadas": 150.00,
+        "Recebido": 1000.00,
+        "Pendente": 4000.00,
+        "Atrasado": 0.00,
+    }
+    exibidos = at.dataframe[0].proto.arrow_data.styler.display_values  # texto que aparece na tela
+    for texto in ("R$ 2.800,00", "R$ 820,45", "R$ 0,00"):
+        assert texto.encode() in exibidos
 
 
 def test_lucro_negativo_mostra_risco(api_falsa):

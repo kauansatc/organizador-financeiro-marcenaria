@@ -1,8 +1,13 @@
-"""Componentes de linha, edição e campos obrigatórios (spec interface-registros)."""
+"""Tabela de registros, edição e campos obrigatórios (spec interface-registros)."""
 
 from streamlit.testing.v1 import AppTest
 
 from ui.componentes import faltando
+
+REGISTROS = [
+    {"id": 1, "descricao": "Aluguel", "valor": "2500.00", "status": "PENDENTE"},
+    {"id": 2, "descricao": "Cola", "valor": "820.45", "status": "RECEBIDO"},
+]
 
 
 def test_faltando_lista_todos_os_vazios_na_ordem():
@@ -14,20 +19,22 @@ def test_faltando_lista_todos_os_vazios_na_ordem():
 def _pagina():
     import streamlit as st
 
+    from tests.ui.test_componentes import REGISTROS
     from ui import componentes
 
     excluidos = st.session_state.setdefault("excluidos", [])
     componentes.confirmar_exclusao()
-    if componentes.linha_registro(
-        "r1",
-        "Aluguel",
-        "Custo fixo",
-        (excluidos.append, 1),
-        valor="2500.00",
-        situacao=("PENDENTE", True),
+    editado = componentes.tabela_registros(
+        "r",
+        REGISTROS,
+        lambda r: {"Descrição": r["descricao"], "Valor": r["valor"], "Situação": r["status"].title()},
+        titulo=lambda r: r["descricao"],
+        excluir=excluidos.append,
         aviso_exclusao="Regra de exclusão.",
-    ):
-        st.session_state["editou"] = True
+        total="Total R$ 3.320,45",
+    )
+    if editado is not None:
+        st.session_state["editou"] = editado["id"]
     if componentes.conferir_obrigatorios({"a": "", "b": None}, {"a": "Campo A", "b": "Campo B"}):
         st.write("ok")
 
@@ -39,30 +46,53 @@ def _abrir():
     return at
 
 
-def test_linha_mostra_informacoes_e_menu():
+def selecionar(at, linha: int, chave: str = "tabela_r_0"):
+    """AppTest não clica no canvas da tabela; a seleção entra pelo estado do widget."""
+    at.session_state[chave] = {"selection": {"rows": [linha], "columns": [], "cells": []}}
+    at.run()
+
+
+def test_tabela_valor_numerico_exibido_em_reais():
     at = _abrir()
-    textos = [m.value for m in at.markdown]
-    assert "**Aluguel**" in textos
-    assert "**R$ 2.500,00**" in textos
-    assert at.caption[0].value == "Custo fixo"
-    menu = at.menu_button(key="menu_r1")
-    assert menu.label == "Mais ações"
-    assert menu.options == [":material/edit: Editar", ":material/delete: Excluir"]
+    df = at.dataframe[0].value
+    assert list(df.columns) == ["Descrição", "Valor", "Situação"]
+    assert df["Valor"].tolist() == [2500.0, 820.45]  # número: ordena certo pelo cabeçalho
+    estilo = at.dataframe[0].proto.arrow_data.styler.display_values  # texto exibido (Styler)
+    assert b"R$ 2.500,00" in estilo and b"R$ 820,45" in estilo
+    assert "Total R$ 3.320,45" in [m.value for m in at.markdown]
 
 
-def test_menu_editar_devolve_true():
+def test_acoes_desabilitadas_sem_selecao():
     at = _abrir()
-    at.menu_button(key="menu_r1").click("Editar").run()
-    assert at.session_state["editou"] is True
+    assert at.button(key="editar_r").disabled
+    assert at.button(key="excluir_r").disabled
 
 
-def test_menu_excluir_abre_dialogo_com_aviso_e_cancelar_nao_exclui():
+def test_selecionar_e_editar_devolve_o_registro():
     at = _abrir()
-    at.menu_button(key="menu_r1").click("Excluir").run()
+    selecionar(at, 1)
+    assert not at.button(key="editar_r").disabled
+    at.button(key="editar_r").click().run()
+    assert at.session_state["editou"] == 2
+
+
+def test_excluir_abre_dialogo_com_aviso_e_cancelar_nao_exclui():
+    at = _abrir()
+    selecionar(at, 0)
+    at.button(key="excluir_r").click().run()
     assert at.button(key="exclusao_cancelar")
     assert any("Regra de exclusão." in i.value for i in at.info)
     at.button(key="exclusao_cancelar").click().run()
     assert at.session_state["excluidos"] == []
+
+
+def test_confirmar_exclui_e_limpa_a_selecao():
+    at = _abrir()
+    selecionar(at, 0)
+    at.button(key="excluir_r").click().run()
+    at.button(key="exclusao_confirmar").click().run()
+    assert at.session_state["excluidos"] == [1]
+    assert at.button(key="editar_r").disabled  # a tabela ganhou chave nova, sem seleção
 
 
 def test_conferir_obrigatorios_mostra_todos():

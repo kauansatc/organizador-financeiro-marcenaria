@@ -34,6 +34,10 @@ Outros comandos:
   - O login fica em `/entrar`, uma página simples servida pelo mesmo servidor da interface (`ui/servidor.py`). Ela grava o cookie `organizador_sessao` (HttpOnly, SameSite=Lax, válido por 8 h), que JavaScript não consegue ler e que nunca aparece na URL.
   - Recarregar a página ou abrir outra aba mantém o login. "Sair" passa por `/sair`, que encerra a sessão na API e apaga o cookie.
   - Rodar `streamlit run ui/app.py` direto abre a interface sem essas rotas: use `make ui`.
+- **Visual:**
+  - As cores e as fontes ficam no `[theme]` de `.streamlit/config.toml`.
+  - A página `/entrar` repete as cores em `CORES`, no arquivo `ui/sessao_web.py`. Um teste confere que as duas listas são iguais e que o contraste de cada par é de pelo menos 4,5:1.
+  - A fonte IBM Plex Sans (licença OFL) fica em `ui/static/fontes/` e é servida em `/fontes`. Nenhuma tela busca fontes na internet.
 - **HTTPS:** com a interface atrás de HTTPS, defina `ORGANIZADOR_COOKIE_SEGURO=1` para marcar o cookie como `Secure`.
 - **Senhas próprias:** defina `ORGANIZADOR_SENHA_FINANCEIRO` e `ORGANIZADOR_SENHA_CEO` antes do `make seed`. As senhas de demonstração servem apenas para uso local.
 - **Outro banco:** `ORGANIZADOR_DB_URL` (por exemplo `sqlite:////tmp/teste.db`).

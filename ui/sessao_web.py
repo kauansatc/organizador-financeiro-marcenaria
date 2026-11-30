@@ -13,17 +13,31 @@ O script (`ui/app.py`) só lê o cookie via `st.context.cookies`. A API continua
 
 import html
 import os
+from pathlib import Path
 from urllib.parse import parse_qs
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse
-from starlette.routing import Route
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
 
 from ui.cliente_api import ClienteAPI, ErroAPI
 
 COOKIE = "organizador_sessao"
 DURACAO_SEGUNDOS = 8 * 60 * 60  # igual à validade da sessão na API (D7)
+FONTES = Path(__file__).resolve().parent / "static" / "fontes"
+
+# Mesmas cores do [theme] de .streamlit/config.toml (design V4); um teste confere.
+CORES = {
+    "fundo": "#FFFFFF",  # backgroundColor
+    "fundo_secundario": "#F3F4F6",  # secondaryBackgroundColor
+    "texto": "#1C2024",  # textColor
+    "borda": "#D5D9DE",  # borderColor
+    "acento": "#2B5A85",  # primaryColor
+    "vermelho": "#B3261E",  # redColor
+}
+TEXTO_SECUNDARIO = "#5B6470"
 
 
 def _api(token: str | None = None) -> ClienteAPI:
@@ -44,27 +58,30 @@ _PAGINA = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Entrar · Organizador financeiro</title>
 <style>
+  @font-face {{ font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap;
+               src: url("/fontes/IBMPlexSans-Regular.woff2") format("woff2"); }}
+  @font-face {{ font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap;
+               src: url("/fontes/IBMPlexSans-SemiBold.woff2") format("woff2"); }}
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1rem;
-         background: #FAF7F2; color: #2B2118; font-family: "Source Sans Pro", system-ui, sans-serif; }}
-  main {{ width: 100%; max-width: 380px; }}
-  h1 {{ font-size: 1.75rem; margin: 0 0 .25rem; }}
-  p.sub {{ margin: 0 0 1.25rem; color: #6b5d50; font-size: .9rem; }}
-  form {{ border: 1px solid #D9CBB8; border-radius: .5rem; padding: 1.25rem; background: #FAF7F2; }}
-  label {{ display: block; font-size: .9rem; margin: 0 0 .35rem; }}
-  input {{ width: 100%; padding: .6rem .75rem; margin: 0 0 1rem; font: inherit; color: inherit;
-          background: #EFE6DA; border: 1px solid #D9CBB8; border-radius: .5rem; }}
-  input:focus {{ outline: 2px solid #8B5E3C; outline-offset: 1px; }}
-  button {{ width: 100%; padding: .65rem; font: inherit; color: #fff; background: #8B5E3C;
-           border: 0; border-radius: .5rem; cursor: pointer; }}
-  button:hover {{ background: #744D30; }}
-  .erro {{ margin: 1rem 0 0; padding: .75rem; border-radius: .5rem; background: #F6DEDE; color: #8E1F1F; }}
+         background: {fundo}; color: {texto}; font-family: "IBM Plex Sans", system-ui, sans-serif; }}
+  main {{ width: 100%; max-width: 360px; }}
+  h1 {{ font-size: 1.5rem; font-weight: 600; margin: 0 0 .25rem; }}
+  p.sub {{ margin: 0 0 1.5rem; color: {secundario}; font-size: .9rem; }}
+  label {{ display: block; font-size: .875rem; margin: 0 0 .35rem; }}
+  input {{ width: 100%; padding: .55rem .7rem; margin: 0 0 1rem; font: inherit; color: inherit;
+          background: {fundo_secundario}; border: 1px solid {borda}; border-radius: .25rem; }}
+  input:focus {{ outline: 2px solid {acento}; outline-offset: 1px; }}
+  button {{ width: 100%; padding: .6rem; font: inherit; font-weight: 600; color: #fff; background: {acento};
+           border: 0; border-radius: .25rem; cursor: pointer; }}
+  button:hover, button:focus-visible {{ filter: brightness(.9); }}
+  .erro {{ margin: 1rem 0 0; color: {vermelho}; font-size: .9rem; }}
 </style>
 </head>
 <body>
 <main>
   <h1>Organizador financeiro</h1>
-  <p class="sub">Marcenaria · acesso restrito</p>
+  <p class="sub">Entre com seu login da marcenaria.</p>
   <form method="post" action="/entrar">
     <label for="login">Login</label>
     <input id="login" name="login" autocomplete="username" required value="{login}" {foco_login}>
@@ -81,7 +98,9 @@ _PAGINA = """<!doctype html>
 def pagina_entrar(login: str = "", erro: str | None = None) -> str:
     return _PAGINA.format(
         login=html.escape(login),
-        erro=f'<p class="erro" role="alert">{html.escape(erro)}</p>' if erro else "",
+        **CORES,
+    secundario=TEXTO_SECUNDARIO,
+    erro=f'<p class="erro" role="alert">{html.escape(erro)}</p>' if erro else "",
         # foco no campo que o usuário precisa preencher a seguir
         foco_login="" if login else "autofocus",
         foco_senha="autofocus" if login else "",
@@ -126,7 +145,12 @@ async def sair(request: Request):
     return destino
 
 
-ROTAS = [Route("/entrar", entrar, methods=["GET", "POST"]), Route("/sair", sair, methods=["GET"])]
+ROTAS = [
+    Route("/entrar", entrar, methods=["GET", "POST"]),
+    Route("/sair", sair, methods=["GET"]),
+    # fontes do tema (design V3): usadas por /entrar e pelo [[theme.fontFaces]] do Streamlit
+    Mount("/fontes", StaticFiles(directory=FONTES), name="fontes"),
+]
 
 
 # -------------------------------------------------------------- middleware

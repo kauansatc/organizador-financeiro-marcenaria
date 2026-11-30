@@ -69,7 +69,7 @@ with st.container(horizontal=True, vertical_alignment="top"):
         "Categoria", CATEGORIAS, format_func=ROTULOS_CATEGORIA.get, key="lanc_filtro_categoria"
     )
 
-with st.expander("Novo lançamento", icon=":material/add:"):
+with st.expander("Novo lançamento"):
     with st.form("novo_lancamento"):
         dados = campos_do_lancamento("novo")
         if st.form_submit_button("Salvar", type="primary"):
@@ -79,18 +79,15 @@ with st.expander("Novo lançamento", icon=":material/add:"):
                 st.rerun()
 
 lancamentos = componentes.chamar(api.listar_lancamentos, mes, categoria) or []
-
-if not lancamentos:
-    st.info("Nenhum lançamento para o filtro selecionado.", icon=":material/info:")
-else:
-    total = sum((Decimal(l["valor"]) for l in lancamentos), Decimal("0"))
-    st.caption(f"{len(lancamentos)} lançamento(s) · total {formatos.moeda(total)}")
-    for l in lancamentos:
-        if componentes.linha_registro(
-            f"lanc_{l['id']}",
-            l["descricao"],
-            ROTULOS_CATEGORIA[l["categoria"]],  # o mês já está no filtro
-            (api.excluir_lancamento, l["id"]),
-            valor=l["valor"],
-        ):
-            componentes.pedir_edicao(l)
+total = sum((Decimal(l["valor"]) for l in lancamentos), Decimal("0"))
+editar = componentes.tabela_registros(
+    "lanc",
+    lancamentos,
+    lambda l: {"Descrição": l["descricao"], "Categoria": ROTULOS_CATEGORIA[l["categoria"]], "Valor": l["valor"]},
+    titulo=lambda l: l["descricao"],
+    excluir=api.excluir_lancamento,
+    total=f"Total {formatos.moeda(total)}",
+    vazio="Nenhum lançamento para o filtro selecionado.",
+)
+if editar is not None:
+    componentes.pedir_edicao(editar)

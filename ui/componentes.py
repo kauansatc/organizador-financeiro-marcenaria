@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import json
 
+import pandas as pd
 import streamlit as st
 
 from ui import formatos
@@ -27,7 +28,7 @@ def mostrar_avisos() -> None:
         return
     tipo, texto = aviso
     if tipo == "sucesso":
-        st.toast(texto, icon=":material/check_circle:")
+        st.toast(texto)
     else:
         st.error(texto)
 
@@ -49,9 +50,9 @@ def ir_para(url: str) -> None:
 
 def pedir_novo_login(mensagem: str) -> None:
     """Sem sessão válida: avisa e oferece voltar à página de entrada. Interrompe a página."""
-    st.title(":material/carpenter: Organizador financeiro", anchor=False)
-    st.warning(mensagem, icon=":material/lock_clock:")
-    if st.button("Entrar novamente", type="primary", icon=":material/login:"):
+    st.title("Organizador financeiro", anchor=False)
+    st.warning(mensagem)
+    if st.button("Entrar novamente", type="primary"):
         ir_para("/sair")  # /sair apaga o cookie antigo e leva a /entrar
     st.stop()
 
@@ -67,7 +68,7 @@ def chamar(funcao: Callable, *args, sucesso: str | None = None):
         if erro.status == 401:
             encerrar_sessao()
             pedir_novo_login("Sua sessão expirou. Entre novamente para continuar.")
-        st.error(erro.mensagem, icon=":material/error:")
+        st.error(erro.mensagem)
         return None
     if sucesso:
         avisar(sucesso)
@@ -92,16 +93,17 @@ def _confirmar() -> None:
         avisar(str(erro), "erro")
     else:
         avisar(f"Excluído: {descricao}.")
+        _limpar_selecoes()
 
 
 @st.dialog("Confirmar exclusão", on_dismiss=_cancelar)
 def _dialogo_exclusao(descricao: str, aviso: str | None) -> None:
     st.write(f"Excluir **{descricao}**? Esta ação não pode ser desfeita.")
     if aviso:
-        st.info(aviso, icon=":material/info:")
+        st.info(aviso)
     with st.container(horizontal=True, horizontal_alignment="right"):
         cancelar = st.button("Cancelar", key="exclusao_cancelar")
-        confirmar = st.button("Excluir", key="exclusao_confirmar", type="primary", icon=":material/delete:")
+        confirmar = st.button("Excluir", key="exclusao_confirmar", type="primary")
     # st.rerun() reexecuta o app inteiro (não só o diálogo): fecha o diálogo e
     # atualiza a lista e os totais da página.
     if cancelar:
@@ -135,48 +137,81 @@ def encerrar_edicao() -> None:
     st.session_state.pop(_EDICAO, None)
 
 
-# ------------------------------------------------- linha de registro (U4)
-_ACOES = {"Editar": ":material/edit: Editar", "Excluir": ":material/delete: Excluir"}
+# ------------------------------------------- tabela de registros (V1, V2)
+_VERSAO_TABELAS = "_versao_tabelas"
 
 
-def linha_registro(
+def chave_tabela(chave: str) -> str:
+    """Chave do `st.dataframe` de uma lista. Muda depois de uma exclusão para limpar a seleção."""
+    return f"tabela_{chave}_{st.session_state.get(_VERSAO_TABELAS, 0)}"
+
+
+def _limpar_selecoes() -> None:
+    st.session_state[_VERSAO_TABELAS] = st.session_state.get(_VERSAO_TABELAS, 0) + 1
+
+
+def _cor_situacao(texto: str) -> str:
+    """Cor só na coluna Situação; o texto já diz a situação (a cor nunca é o único sinal)."""
+    cor = {"Recebido": st.get_option("theme.greenColor"), "Atrasado": st.get_option("theme.redColor")}.get(texto)
+    return f"color: {cor}; font-weight: 600" if cor else ""
+
+
+def tabela_registros(
     chave: str,
-    titulo: str,
-    detalhe: str | None,
-    excluir: tuple,
+    registros: list[dict],
+    linha: Callable[[dict], dict],
     *,
-    valor: Decimal | str | None = None,
-    situacao: tuple[str, bool] | None = None,
-    acao_principal: Callable[[], None] | None = None,
+    titulo: Callable[[dict], str],
+    excluir: Callable[[int], None],
+    acoes_extra: Callable[[dict | None], None] | None = None,
     aviso_exclusao: str | None = None,
-) -> bool:
-    """Uma linha de lista: informações à esquerda e ações à direita, numa só faixa.
+    total: str | None = None,
+    vazio: str = "Nenhum registro.",
+) -> dict | None:
+    """Lista em tabela com uma barra de ações sobre a linha selecionada.
 
-    `excluir` é `(funcao_da_api, *argumentos)`; a exclusão passa pelo diálogo do DEF-03.
-    Devolve True quando o usuário escolhe "Editar" no menu "Mais ações".
+    `linha(registro)` devolve as colunas exibidas, na ordem; a coluna "Valor" vai como
+    número (ordena certo) e aparece em R$ pt-BR pelo Styler. Excluir passa pelo diálogo do
+    DEF-03 chamando `excluir(registro["id"])`. Devolve o registro quando o usuário clica em Editar.
     """
-    with st.container(border=True, horizontal=True, vertical_alignment="center", key=f"linha_{chave}"):
-        with st.container(width="stretch", gap=None):
-            st.markdown(f"**{titulo}**")
-            if detalhe:
-                st.caption(detalhe)
-        if valor is not None:
-            st.markdown(f"**{formatos.moeda(valor)}**", width="content")
-        if situacao is not None:
-            badge_situacao(*situacao)
-        if acao_principal is not None:
-            acao_principal()
-        escolha = st.menu_button(
-            "Mais ações",
-            list(_ACOES),
-            format_func=_ACOES.get,
-            icon=":material/more_vert:",
-            key=f"menu_{chave}",
+    if not registros:
+        st.markdown(vazio)
+        return None
+
+    barra = st.container(horizontal=True, vertical_alignment="center")  # desenhada após ler a seleção
+    tabela = pd.DataFrame([linha(r) for r in registros])
+    if "Valor" in tabela:
+        # Decimal -> float só para exibir e ordenar; somas e totais continuam em Decimal (DEF-02)
+        tabela["Valor"] = [float(Decimal(str(v))) for v in tabela["Valor"]]
+    estilo = tabela.style
+    if "Valor" in tabela:
+        estilo = estilo.format(formatos.moeda, subset=["Valor"])
+    if "Situação" in tabela:
+        estilo = estilo.map(_cor_situacao, subset=["Situação"])
+    evento = st.dataframe(
+        estilo,
+        key=chave_tabela(chave),
+        on_select="rerun",
+        selection_mode="single-row",
+        hide_index=True,
+        column_config={"Valor": st.column_config.NumberColumn(alignment="right")},
+    )
+    if total:  # rodapé, como numa planilha (no alto, a barra de ferramentas da tabela cobriria)
+        st.markdown(total, text_alignment="right")
+    linhas = evento.selection.rows
+    selecionado = registros[linhas[0]] if linhas and linhas[0] < len(registros) else None
+
+    with barra:
+        editar = st.button("Editar", icon=":material/edit:", key=f"editar_{chave}", disabled=selecionado is None)
+        excluir_clicado = st.button(
+            "Excluir", icon=":material/delete:", key=f"excluir_{chave}", disabled=selecionado is None
         )
-    if escolha == "Excluir":
-        pedir_exclusao(titulo, *excluir, aviso=aviso_exclusao)
+        if acoes_extra is not None:
+            acoes_extra(selecionado)
+    if excluir_clicado and selecionado is not None:
+        pedir_exclusao(titulo(selecionado), excluir, selecionado["id"], aviso=aviso_exclusao)
         st.rerun()
-    return escolha == "Editar"
+    return selecionado if editar else None
 
 
 # ----------------------------------------------- campos obrigatórios (U6)
@@ -192,35 +227,19 @@ def conferir_obrigatorios(dados: dict, rotulos: dict[str, str]) -> bool:
     """
     vazios = faltando(dados, rotulos)
     if vazios:
-        st.error(f"Preencha: {', '.join(vazios)}.", icon=":material/error:")
+        st.error(f"Preencha: {', '.join(vazios)}.")
     return not vazios
 
 
-# ---------------------------------------------------------------- badges
-_CORES_SITUACAO = {"RECEBIDO": "green", "PENDENTE": "gray", "ATRASADO": "red"}
-_ICONES_SITUACAO = {
-    "RECEBIDO": ":material/check_circle:",
-    "PENDENTE": ":material/schedule:",
-    "ATRASADO": ":material/warning:",
-}
-
-
+# --------------------------------------------------------------- situação
 def situacao_exibida(status: str, atrasado: bool) -> str:
-    return "ATRASADO" if atrasado else status
-
-
-def badge_situacao(status: str, atrasado: bool = False) -> None:
-    chave = situacao_exibida(status, atrasado)
-    st.badge(
-        formatos.ROTULOS_SITUACAO[chave],
-        icon=_ICONES_SITUACAO[chave],
-        color=_CORES_SITUACAO[chave],
-    )
+    """Texto da coluna Situação: "Pendente", "Recebido" ou "Atrasado"."""
+    return formatos.ROTULOS_SITUACAO["ATRASADO" if atrasado else status]
 
 
 # ---------------------------------------------------------- métrica lucro
 def metrica_lucro(
-    lucro: Decimal | str, formula: str, lucro_anterior: Decimal | str | None = None, mes_anterior: str | None = None
+    lucro: Decimal | str, lucro_anterior: Decimal | str | None = None, mes_anterior: str | None = None
 ) -> None:
     """Lucro esperado com variação contra o mês anterior e selo de situação (U7).
 
@@ -228,7 +247,7 @@ def metrica_lucro(
     """
     valor = Decimal(str(lucro))
     variacao = None if lucro_anterior is None else valor - Decimal(str(lucro_anterior))
-    with st.container(border=True):
+    with st.container(border=True, height="stretch"):
         st.metric(
             "Lucro esperado",
             formatos.moeda(valor),
@@ -237,7 +256,6 @@ def metrica_lucro(
             help=None if mes_anterior is None else f"Variação em relação a {formatos.mes(mes_anterior)}.",
         )
         if valor > 0:
-            st.badge("Lucro positivo", icon=":material/trending_up:", color="green")
+            st.badge("Lucro positivo", color="green")
         elif valor < 0:
-            st.badge("Risco de caixa", icon=":material/warning:", color="red")
-        st.caption(f"Fórmula provisória, pendente de validação: {formula}")
+            st.badge("Risco de caixa", color="red")

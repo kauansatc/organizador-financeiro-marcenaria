@@ -86,13 +86,13 @@ if (editando := componentes.edicao_pendente()) is not None:
         dialogo_editar_cliente(editando)
 
 
-def botao_situacao(d: dict) -> None:
-    """Ação principal da linha do débito: alterna entre recebido e pendente."""
-    if d["status"] == "PENDENTE":
-        if st.button("Marcar recebido", icon=":material/check:", key=f"receber_{d['id']}"):
+def botao_situacao(d: dict | None) -> None:
+    """Ação extra da barra dos débitos: alterna entre recebido e pendente."""
+    if d is None or d["status"] == "PENDENTE":
+        if st.button("Marcar recebido", icon=":material/check:", key="receber_debito", disabled=d is None):
             if componentes.chamar(api.alterar_situacao, d["id"], "RECEBIDO", sucesso="Débito marcado como recebido."):
                 st.rerun()
-    elif st.button("Marcar pendente", icon=":material/undo:", key=f"pendente_{d['id']}"):
+    elif st.button("Marcar pendente", icon=":material/undo:", key="pendente_debito"):
         if componentes.chamar(api.alterar_situacao, d["id"], "PENDENTE", sucesso="Débito voltou para pendente."):
             st.rerun()
 
@@ -132,12 +132,11 @@ if visao == "Débitos a receber":
         st.warning(
             f"{len(todos_atrasados)} débito(s) em atraso, somando {formatos.moeda(total_atrasado)} (todos os meses)."
             + ("" if so_atrasados else " Escolha a situação Atrasado para vê-los."),
-            icon=":material/warning:",
         )
 
-    with st.expander("Novo débito a receber", icon=":material/add:"):
+    with st.expander("Novo débito a receber"):
         if not clientes:
-            st.info("Cadastre um cliente antes de registrar débitos (visão Clientes).", icon=":material/info:")
+            st.info("Cadastre um cliente antes de registrar débitos (visão Clientes).")
         else:
             with st.form("novo_debito"):
                 dados = campos_do_debito("novo_debito")
@@ -152,42 +151,45 @@ if visao == "Débitos a receber":
     else:
         debitos = componentes.chamar(api.listar_debitos, mes, filtro_cliente, filtro_situacao) or []
 
-    if not debitos:
-        st.info("Nenhum débito para o filtro selecionado.", icon=":material/info:")
-    else:
-        total = sum((Decimal(d["valor"]) for d in debitos), Decimal("0"))
-        st.caption(f"{len(debitos)} débito(s) · total {formatos.moeda(total)}")
-    for d in debitos:
-        if componentes.linha_registro(
-            f"debito_{d['id']}",
-            d["descricao"],
-            f"{d['cliente_nome']} · previsão {formatos.data(d['previsao_pagamento'])}",
-            (api.excluir_debito, d["id"]),
-            valor=d["valor"],
-            situacao=(d["status"], d["atrasado"]),
-            acao_principal=lambda d=d: botao_situacao(d),
-        ):
-            componentes.pedir_edicao({**d, "_tipo": "debito"})
+    total = sum((Decimal(d["valor"]) for d in debitos), Decimal("0"))
+    editar = componentes.tabela_registros(
+        "debito",
+        debitos,
+        lambda d: {
+            "Descrição": d["descricao"],
+            "Cliente": d["cliente_nome"],
+            "Previsão": formatos.data(d["previsao_pagamento"]),
+            "Valor": d["valor"],
+            "Situação": componentes.situacao_exibida(d["status"], d["atrasado"]),
+        },
+        titulo=lambda d: d["descricao"],
+        excluir=api.excluir_debito,
+        acoes_extra=botao_situacao,
+        total=f"Total {formatos.moeda(total)}",
+        vazio="Nenhum débito para o filtro selecionado.",
+    )
+    if editar is not None:
+        componentes.pedir_edicao({**editar, "_tipo": "debito"})
 
 # -------------------------------------------------------------- clientes
 else:
     with st.form("novo_cliente", border=True, clear_on_submit=True):
         with st.container(horizontal=True, vertical_alignment="bottom"):
             nome = st.text_input("Nome do cliente", max_chars=150, key="novo_cliente_nome")
-            if st.form_submit_button("Adicionar", type="primary", icon=":material/person_add:"):
+            if st.form_submit_button("Adicionar", type="primary"):
                 if componentes.conferir_obrigatorios({"nome": nome}, OBRIGATORIOS_CLIENTE) and componentes.chamar(
                     api.criar_cliente, nome, sucesso="Cliente cadastrado."
                 ):
                     st.rerun()
 
-    if not clientes:
-        st.info("Nenhum cliente cadastrado.", icon=":material/info:")
-    for c in clientes:
-        if componentes.linha_registro(
-            f"cliente_{c['id']}",
-            c["nome"],
-            None,
-            (api.excluir_cliente, c["id"]),
-            aviso_exclusao=AVISO_EXCLUSAO_CLIENTE,
-        ):
-            componentes.pedir_edicao({**c, "_tipo": "cliente"})
+    editar = componentes.tabela_registros(
+        "cliente",
+        clientes,
+        lambda c: {"Nome": c["nome"]},
+        titulo=lambda c: c["nome"],
+        excluir=api.excluir_cliente,
+        aviso_exclusao=AVISO_EXCLUSAO_CLIENTE,
+        vazio="Nenhum cliente cadastrado.",
+    )
+    if editar is not None:
+        componentes.pedir_edicao({**editar, "_tipo": "cliente"})

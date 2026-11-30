@@ -52,9 +52,10 @@ agent-browser skills get core      # guia de uso, na versão instalada
 Dois cuidados encontrados neste projeto:
 
 - **Linux com AppArmor (Ubuntu 23.10+):** o Chrome não sobe ("No usable sandbox!"). Passe `--args "--no-sandbox"`, só para uso local.
-- **Widgets do Streamlit:** o clique do CDP (`agent-browser click @e3`) não dispara botões de linha, `segmented_control` nem menus. Clique pelo DOM: `agent-browser eval 'el.click()'`.
+- **Widgets do Streamlit:** o clique do CDP (`agent-browser click @e3`) não dispara botões, `segmented_control` nem menus. Clique pelo DOM: `agent-browser eval 'el.click()'`.
+- **Tabelas (`st.dataframe`):** a grade é desenhada num canvas, então não há elemento por linha para `el.click()`, e o `agent-browser mouse` também não chegou à grade. Dispare `pointerdown`/`pointerup`/`click` em JS nas coordenadas da célula. Veja `linha` e `cabecalho` no roteiro: a linha `i` fica 35px abaixo do cabeçalho por linha, e a caixa de seleção fica na primeira coluna.
 
-### Roteiro (design U10 da change `melhorar-ux-interface`)
+### Roteiro (design U10 de `melhorar-ux-interface`, atualizado em `redesenhar-visual-interface`)
 
 Com `make seed-demo` e `make run` no ar:
 
@@ -64,6 +65,17 @@ clicar() {  # clica no botão/link visível cujo texto termina com $1
   $AB eval "[...document.querySelectorAll('button,a,[role=option]')].filter(e=>e.innerText.trim().endsWith('$1')&&e.offsetParent)[0].click()"
   sleep 1.5
 }
+grade() {  # grade <x relativo> <y relativo> [n-ésima tabela]: clique no canvas da tabela
+  $AB eval "(()=>{const t=document.querySelectorAll('[data-testid=stDataFrame]')[${3:-0}];
+    t.scrollIntoView({block:'center'}); const r=t.getBoundingClientRect();
+    const x=r.left+$1, y=r.top+$2, el=document.elementFromPoint(x,y);
+    const o={bubbles:true,clientX:x,clientY:y,button:0,buttons:1,pointerId:1,pointerType:'mouse',isPrimary:true};
+    el.dispatchEvent(new PointerEvent('pointerdown',o)); o.buttons=0;
+    el.dispatchEvent(new PointerEvent('pointerup',o)); el.dispatchEvent(new MouseEvent('click',o))})()"
+  sleep 2
+}
+linha() { grade 16 $((35 + 35 * $1 + 17)) "$2"; }   # linha <i a partir de 0>: marca a seleção
+cabecalho() { grade "$1" 17 "$2"; }                  # cabecalho <x da coluna>: ordena
 entrar() {  # entrar <login> <senha>
   $AB open http://localhost:8501/sair
   $AB eval "login.value='$1';senha.value='$2';document.forms[0].submit()"
@@ -74,7 +86,9 @@ for tela in "1366 900" "390 844"; do
   $AB set viewport $tela
   entrar financeiro financeiro123
   $AB screenshot "lancamentos-${tela% *}.png"
+  linha 0; $AB screenshot "lancamento-selecionado-${tela% *}.png"   # Editar e Excluir habilitados
   clicar "Clientes e débitos"; $AB screenshot "debitos-${tela% *}.png"
+  linha 0; clicar "Excluir"; clicar "Cancelar"                       # DEF-03: nada é excluído
   clicar "Resumo mensal";      $AB screenshot "resumo-${tela% *}.png"
   entrar ceo ceo123;           $AB screenshot "ceo-${tela% *}.png"
 done
@@ -82,10 +96,14 @@ done
 # sessão: F5 mantém o login; o token não fica visível a JavaScript
 $AB reload; $AB wait --text "Resumo mensal"
 $AB eval 'document.cookie.includes("organizador_sessao")'   # deve imprimir false
+# fonte local carregada, sem requisição para outro domínio
+$AB eval "document.fonts.check('16px \"IBM Plex Sans\"')"    # deve imprimir true
+$AB eval "performance.getEntriesByType('resource').filter(r=>/woff/.test(r.name)).map(r=>r.name)"
 $AB close
 ```
 
 Confira nas capturas:
-- nenhuma linha de registro quebra a 1366px;
+- as tabelas mostram valores em R$ alinhados à direita e rolam na horizontal a 390px;
+- sem linha selecionada, Editar e Excluir ficam desabilitados;
 - os rótulos dos filtros ficam na mesma altura;
 - o aviso de atraso soma os débitos de todos os meses.
