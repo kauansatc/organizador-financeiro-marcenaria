@@ -20,30 +20,36 @@
 
 **Non-Goals:**
 - Edição direta na célula com `st.data_editor`. A edição continua no diálogo da U5, que valida obrigatórios e mostra o erro da API.
-- Seleção múltipla e exclusão em lote.
 - Modo escuro.
 
 ## Decisions
 
-### V1. Linha clicável abre o registro
+### V1. Tabela com seleção de uma linha e barra de ações
 
-`componentes.tabela_registros(chave, registros, linha, *, nome, titulo, formulario, salvar, excluir, acoes_extra=None, aviso_exclusao=None, total=None, vazio=...)` funciona assim:
+`componentes.tabela_registros(chave, linhas, colunas, *, excluir, acoes_extra=None, aviso_exclusao=None) -> dict | None` funciona assim:
 
-1. **Tabela:** `st.dataframe(..., key=chave_tabela(chave), on_select="rerun", selection_mode="single-row", hide_index=True)`. Sem barra de ações.
-2. **Clique na linha abre o diálogo.** Com uma linha selecionada, a função abre `st.dialog(nome, on_dismiss=fechar_registro)` com o registro:
-   - o formulário de edição da página (`formulario(registro)`), com Salvar (`salvar(registro, dados)`, que devolve True se gravou);
-   - Excluir;
-   - as ações extras (`acoes_extra(registro)`, que devolve True se agiu): nos débitos, Marcar recebido ou Marcar pendente.
-3. **Confirmação dentro do mesmo diálogo.** O Streamlit só permite um diálogo aberto por vez. Excluir grava uma etapa no `session_state`, e o diálogo passa a mostrar "Excluir …?" com Cancelar, que volta ao formulário, e Confirmar. O DEF-03 continua: Cancelar não exclui.
-4. **Saída:** Salvar, Confirmar e as ações extras limpam a seleção (`fechar_registro`, que troca a chave da tabela) e chamam `st.rerun()`. Fechar pelo X também limpa, pelo `on_dismiss`, então a linha não reabre o diálogo no rerun seguinte.
+1. **Barra de ações primeiro.** Um `st.container(horizontal=True)` com Editar, Excluir e as ações extras.
+   - A barra vem antes da tabela no layout, mas é preenchida depois de ler a seleção. Para isso, um `st.container()` reserva o espaço.
+   - Os botões ficam `disabled` sem seleção.
+2. **Tabela em seguida:** `st.dataframe(..., key=f"tabela_{chave}", on_select="rerun", selection_mode="single-row", hide_index=True, column_config=colunas)`.
+3. **Retorno:** a função devolve o registro selecionado quando o usuário clica em Editar. Excluir chama `pedir_exclusao` (o diálogo do DEF-03 não muda).
+4. **Ação extra dos débitos.** É um callable que recebe o registro selecionado e desenha o próprio botão: Marcar recebido ou Marcar pendente.
 
-*Histórico:* a primeira versão tinha uma barra acima da tabela, com Editar e Excluir desabilitados sem seleção (commit `601f5a3`). Selecionar a linha não tinha efeito visível, e era preciso descobrir que os botões acima tinham sido habilitados. Por isso a barra foi trocada pelo diálogo.
+**Seleção múltipla (tarefa 5.6):**
+- `selection_mode="multi-row"`. A barra recebe a lista de registros selecionados.
+- Editar só com exatamente um selecionado.
+- Excluir passa pelo mesmo diálogo do DEF-03. Com vários, o texto vira "Excluir 3 registros (A, B, C)?", com no máximo cinco nomes e "e mais N".
+- A API não tem exclusão em lote. A interface chama `excluir(id)` uma vez por registro e junta as recusas, por exemplo um cliente com débitos, numa única mensagem de erro que diz quais não foram excluídos e por quê. A seleção é limpa nos dois casos, porque as posições mudaram.
+- Marcar recebido e Marcar pendente: a ação extra recebe a lista. Com situações misturadas, Marcar recebido fica desabilitado, com uma dica. O motivo é evitar que um clique faça coisas diferentes em linhas diferentes.
+
+*Histórico:* uma versão em que clicar na linha abria direto o diálogo de edição (commit `04cbd75`) foi revertida para esta barra. Selecionar uma linha disparar a edição ficou contra-intuitivo.
 
 *Alternativas descartadas:*
 - **Manter os cartões só com menos borda:** o problema de ler colunas, como numa planilha, continuaria.
-- **Barra de ações sobre a linha selecionada:** implementada e trocada (ver histórico).
-- **`st.data_editor` com edição na célula:** mistura edição com seleção e pula a validação do diálogo (U5).
-- **Um botão por linha:** o `st.dataframe` não aceita botões em células.
+- **`st.data_editor` com coluna de checkbox "Selecionar":** é mais um clique e mistura edição com seleção.
+- **Endpoint de exclusão em lote na API:** seria transacional, mas muda API, domínio e testes de sistema por uma conveniência de tela; o laço na interface basta para o volume de uma marcenaria.
+- **Clicar na linha abre o diálogo do registro:** implementado e revertido (ver histórico).
+- **Um botão por linha numa coluna da tabela:** o `st.dataframe` não aceita botões em células.
 
 ### V2. Colunas formatadas no Python
 
@@ -97,7 +103,7 @@
   - Ficam só na navegação lateral e no botão "Sair".
   - Saem dos títulos, dos expanders, dos botões de formulário e dos avisos `st.info`.
   - `st.warning`, `st.error`, `st.info` e `st.toast` ficam sem `icon=` (o Streamlit não põe ícone por padrão; a cor do aviso já basta).
-- **Legendas:** sai a legenda "N registro(s) · total R$ X". O total vai para um rodapé à direita, logo abaixo da tabela, e o filtro não se repete. Acima da tabela ele ficaria coberto pela barra de ferramentas dela, que aparece ao passar o mouse.
+- **Legendas:** sai a legenda "N registro(s) · total R$ X". O total vai para um rodapé à direita, logo abaixo da tabela, e o filtro não se repete. Na barra de ações ele ficaria coberto pela barra de ferramentas da tabela, que aparece ao passar o mouse.
 - **Aviso de atraso:** sai a frase "Escolha a situação Atrasado para vê-los."; o botão "Ver atrasados" (V6) faz isso.
 - **Avisos de lista vazia:** viram uma linha de texto simples ("Nenhum lançamento para o filtro selecionado."), em vez de um `st.info`. O `placeholder` do `st.dataframe` serve só para células vazias.
 - **Resumo:**
@@ -122,8 +128,7 @@
   - Mitigação: na verificação visual, a seleção é feita por clique de mouse em coordenadas do canvas. O clique em JS não funciona ali.
   - O roteiro de `.agents/README.md` é atualizado.
 - **[Risco] `[[theme.fontFaces]]` com URL de rota própria pode não ser aceito.** Mitigação: o spike da tarefa 1.1 e o plano B da V3.
-- **[Trade-off] Clicar numa linha sempre abre o diálogo; não dá para só marcar uma linha.** Nestas listas não há outra ação sobre uma linha marcada, então não se perde nada.
-- **[Risco] O agent-browser precisa clicar na linha e esperar o diálogo.** O roteiro de `.agents/README.md` muda junto.
+- **[Trade-off] Selecionar a linha e depois clicar na ação é um clique a mais do que o botão na linha.** Em troca, a exclusão acidental fica ainda mais difícil, e a tabela fica limpa.
 - **[Risco] Os testes DEF-03 mudam de gatilho.** Eles continuam cobrindo o mesmo comportamento (cancelar não exclui) e são atualizados na mesma tarefa que troca o componente.
 
 ## Migration Plan

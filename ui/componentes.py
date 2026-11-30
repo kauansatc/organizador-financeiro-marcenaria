@@ -12,6 +12,8 @@ import streamlit as st
 from ui import formatos
 from ui.cliente_api import ErroAPI
 
+_EXCLUSAO = "_exclusao_pendente"
+_EDICAO = "_edicao_pendente"
 _AVISO = "_aviso"
 
 
@@ -74,19 +76,112 @@ def chamar(funcao: Callable, *args, sucesso: str | None = None):
     return resultado
 
 
+# ---------------------------------------------------- confirmação (DEF-03)
+def pedir_exclusao(descricao: str, acao: Callable[..., None], *args, aviso: str | None = None) -> None:
+    """Registra o pedido de exclusão; nada é apagado até o usuário confirmar no diálogo."""
+    st.session_state[_EXCLUSAO] = (descricao, acao, args, aviso)
+
+
+def _cancelar() -> None:
+    st.session_state.pop(_EXCLUSAO, None)
+
+
+def _confirmar() -> None:
+    descricao, acao, args, _ = st.session_state.pop(_EXCLUSAO)
+    try:
+        acao(*args)
+    except Exception as erro:  # mensagem da API em pt-BR
+        avisar(str(erro), "erro")
+    else:
+        avisar(f"Excluído: {descricao}.")
+    _limpar_selecoes()  # mesmo com recusa parcial num lote, as posições da tabela mudaram
+
+
+class ErroLote(Exception):
+    """Parte de uma ação em lote foi recusada; a mensagem diz quais registros e por quê."""
+
+
+def descrever(nomes: list[str], plural: str = "registros") -> str:
+    """"Aluguel" para um; "3 registros (A, B, C)" para vários, com até cinco nomes."""
+    if len(nomes) == 1:
+        return nomes[0]
+    mostrados = ", ".join(nomes[:5]) + (f" e mais {len(nomes) - 5}" if len(nomes) > 5 else "")
+    return f"{len(nomes)} {plural} ({mostrados})"
+
+
+def em_lote(acao: Callable[[int], None], registros: list[dict], titulo: Callable[[dict], str]) -> None:
+    """Aplica `acao(id)` a cada registro (a API não tem operação em lote).
+
+    Continua depois de uma recusa e, no fim, levanta ErroLote com os que não passaram.
+    """
+    recusas = []
+    for r in registros:
+        try:
+            acao(r["id"])
+        except ErroAPI as erro:
+            if erro.status == 401:  # sessão expirou no meio do lote: igual a `chamar`
+                encerrar_sessao()
+                pedir_novo_login("Sua sessão expirou. Entre novamente para continuar.")
+            recusas.append(f"{titulo(r)} ({erro.mensagem})")
+    if recusas:
+        feitos = len(registros) - len(recusas)
+        raise ErroLote(
+            f"Não foi possível concluir para: {'; '.join(recusas)}."
+            + (f" Os outros {feitos} foram concluídos." if feitos > 1 else " O outro foi concluído." if feitos == 1 else "")
+        )
+
+
+@st.dialog("Confirmar exclusão", on_dismiss=_cancelar)
+def _dialogo_exclusao(descricao: str, aviso: str | None) -> None:
+    st.write(f"Excluir **{descricao}**? Esta ação não pode ser desfeita.")
+    if aviso:
+        st.info(aviso)
+    with st.container(horizontal=True, horizontal_alignment="right"):
+        cancelar = st.button("Cancelar", key="exclusao_cancelar")
+        confirmar = st.button("Excluir", key="exclusao_confirmar", type="primary")
+    # st.rerun() reexecuta o app inteiro (não só o diálogo): fecha o diálogo e
+    # atualiza a lista e os totais da página.
+    if cancelar:
+        _cancelar()
+        st.rerun()
+    if confirmar:
+        _confirmar()
+        st.rerun()
+
+
+def confirmar_exclusao() -> None:
+    """Abre o diálogo se houver exclusão pendente. Chamar uma vez por página."""
+    pendente = st.session_state.get(_EXCLUSAO)
+    if pendente is not None:
+        _dialogo_exclusao(pendente[0], pendente[3])
+
+
+# -------------------------------------------------------- edição (U5)
+def pedir_edicao(registro: dict) -> None:
+    """Guarda o registro a editar; a página abre o diálogo dela na próxima execução."""
+    st.session_state[_EDICAO] = registro
+    st.rerun()
+
+
+def edicao_pendente() -> dict | None:
+    return st.session_state.get(_EDICAO)
+
+
+def encerrar_edicao() -> None:
+    """Usar como `on_dismiss` do diálogo de edição e depois de salvar."""
+    st.session_state.pop(_EDICAO, None)
+
+
 # ------------------------------------------- tabela de registros (V1, V2)
 _VERSAO_TABELAS = "_versao_tabelas"
-_CONFIRMANDO = "_exclusao_pendente"  # etapa de confirmação do diálogo (DEF-03)
 
 
 def chave_tabela(chave: str) -> str:
-    """Chave do `st.dataframe` de uma lista. Muda ao fechar o registro para limpar a seleção."""
+    """Chave do `st.dataframe` de uma lista. Muda depois de uma exclusão para limpar a seleção."""
     return f"tabela_{chave}_{st.session_state.get(_VERSAO_TABELAS, 0)}"
 
 
-def fechar_registro() -> None:
-    """Fecha o diálogo do registro: sai da confirmação e desmarca a linha (troca a chave da tabela)."""
-    st.session_state.pop(_CONFIRMANDO, None)
+def _limpar_selecoes() -> None:
     st.session_state[_VERSAO_TABELAS] = st.session_state.get(_VERSAO_TABELAS, 0) + 1
 
 
@@ -96,85 +191,31 @@ def _cor_situacao(texto: str) -> str:
     return f"color: {cor}; font-weight: 600" if cor else ""
 
 
-def _confirmacao(registro: dict, descricao: str, excluir: Callable[[int], None], aviso: str | None) -> None:
-    """Segunda etapa do diálogo: nada é excluído até o usuário confirmar (DEF-03)."""
-    st.write(f"Excluir **{descricao}**? Esta ação não pode ser desfeita.")
-    if aviso:
-        st.info(aviso)
-    with st.container(horizontal=True, horizontal_alignment="right"):
-        cancelar = st.button("Cancelar", key="exclusao_cancelar")
-        confirmar = st.button("Excluir", key="exclusao_confirmar", type="primary")
-    if cancelar:  # volta ao formulário: a linha continua selecionada e o diálogo reabre
-        st.session_state.pop(_CONFIRMANDO, None)
-        st.rerun()
-    if confirmar:
-        try:
-            excluir(registro["id"])
-        except ErroAPI as erro:  # mensagem da API em pt-BR
-            avisar(erro.mensagem, "erro")
-        else:
-            avisar(f"Excluído: {descricao}.")
-        fechar_registro()
-        st.rerun()  # reexecuta o app inteiro: fecha o diálogo e atualiza lista e totais
-
-
-def _registro(
-    chave: str,
-    registro: dict,
-    titulo: Callable[[dict], str],
-    formulario: Callable[[dict], dict],
-    salvar: Callable[[dict, dict], bool],
-    excluir: Callable[[int], None],
-    acoes_extra: Callable[[dict], bool] | None,
-    aviso_exclusao: str | None,
-) -> None:
-    """Corpo do diálogo aberto ao clicar na linha: formulário, Excluir e ações extras."""
-    if st.session_state.get(_CONFIRMANDO) == (chave, registro["id"]):
-        _confirmacao(registro, titulo(registro), excluir, aviso_exclusao)
-        return
-    with st.form(f"form_{chave}_{registro['id']}", border=False):
-        dados = formulario(registro)
-        salvou = st.form_submit_button("Salvar alterações", type="primary") and salvar(registro, dados)
-    if salvou:
-        fechar_registro()
-        st.rerun()
-    with st.container(horizontal=True):
-        if acoes_extra is not None and acoes_extra(registro):
-            fechar_registro()
-            st.rerun()
-        if st.button("Excluir", icon=":material/delete:", key=f"excluir_{chave}"):
-            st.session_state[_CONFIRMANDO] = (chave, registro["id"])
-            st.rerun()
-
-
 def tabela_registros(
     chave: str,
     registros: list[dict],
     linha: Callable[[dict], dict],
     *,
-    nome: str,
     titulo: Callable[[dict], str],
-    formulario: Callable[[dict], dict],
-    salvar: Callable[[dict, dict], bool],
     excluir: Callable[[int], None],
-    acoes_extra: Callable[[dict], bool] | None = None,
+    acoes_extra: Callable[[list[dict]], None] | None = None,
     aviso_exclusao: str | None = None,
+    plural: str = "registros",
     total: str | None = None,
     vazio: str = "Nenhum registro.",
-) -> None:
-    """Lista em tabela; clicar numa linha abre o registro num diálogo (V1).
+) -> dict | None:
+    """Lista em tabela com uma barra de ações sobre as linhas selecionadas.
 
-    - `linha(registro)` devolve as colunas exibidas, na ordem. A coluna "Valor" vai como
-      número (ordena certo) e aparece em R$ pt-BR pelo Styler (V2).
-    - `formulario(registro)` desenha os campos de edição e devolve os dados digitados;
-      `salvar(registro, dados)` grava e devolve True se deu certo.
-    - `acoes_extra(registro)` desenha botões extras e devolve True se agiu (fecha o diálogo).
-    - Excluir pede confirmação no próprio diálogo e chama `excluir(registro["id"])` (DEF-03).
+    `linha(registro)` devolve as colunas exibidas, na ordem; a coluna "Valor" vai como
+    número (ordena certo) e aparece em R$ pt-BR pelo Styler. Excluir passa pelo diálogo do
+    DEF-03 chamando `excluir(id)` para cada selecionado (uma só confirmação). `acoes_extra(selecionados)`
+    desenha botões extras. Devolve o registro quando o usuário clica em Editar (só com uma linha).
     """
     if not registros:
         st.markdown(vazio)
-        return
+        return None
 
+    barra = st.container(horizontal=True, vertical_alignment="center")  # desenhada após ler a seleção
     tabela = pd.DataFrame([linha(r) for r in registros])
     if "Valor" in tabela:
         # Decimal -> float só para exibir e ordenar; somas e totais continuam em Decimal (DEF-02)
@@ -188,16 +229,31 @@ def tabela_registros(
         estilo,
         key=chave_tabela(chave),
         on_select="rerun",
-        selection_mode="single-row",
+        selection_mode="multi-row",
         hide_index=True,
         column_config={"Valor": st.column_config.NumberColumn(alignment="right")},
     )
-    if total:  # rodapé, como numa planilha
+    if total:  # rodapé, como numa planilha (no alto, a barra de ferramentas da tabela cobriria)
         st.markdown(total, text_alignment="right")
-    linhas = evento.selection.rows  # posição nos dados originais, mesmo com a tabela ordenada
-    if linhas and linhas[0] < len(registros):
-        dialogo = st.dialog(nome, on_dismiss=fechar_registro)(_registro)
-        dialogo(chave, registros[linhas[0]], titulo, formulario, salvar, excluir, acoes_extra, aviso_exclusao)
+    # posições nos dados originais, mesmo com a tabela ordenada
+    selecionados = [registros[i] for i in evento.selection.rows if i < len(registros)]
+
+    with barra:
+        editar = st.button(
+            "Editar", icon=":material/edit:", key=f"editar_{chave}", disabled=len(selecionados) != 1,
+            help="Selecione uma só linha para editar." if len(selecionados) > 1 else None,
+        )
+        excluir_clicado = st.button("Excluir", icon=":material/delete:", key=f"excluir_{chave}", disabled=not selecionados)
+        if acoes_extra is not None:
+            acoes_extra(selecionados)
+    if excluir_clicado and selecionados:
+        if len(selecionados) == 1:
+            pedir_exclusao(titulo(selecionados[0]), excluir, selecionados[0]["id"], aviso=aviso_exclusao)
+        else:
+            nomes = descrever([titulo(r) for r in selecionados], plural)
+            pedir_exclusao(nomes, em_lote, excluir, selecionados, titulo, aviso=aviso_exclusao)
+        st.rerun()
+    return selecionados[0] if editar else None
 
 
 # ------------------------------------------------- mês com atalho (V6)

@@ -9,6 +9,7 @@ from ui import cliente_api, componentes, formatos
 from ui.formatos import ROTULOS_CATEGORIA
 
 api = cliente_api.conectar()
+componentes.confirmar_exclusao()
 CATEGORIAS = list(ROTULOS_CATEGORIA)
 OBRIGATORIOS = {
     "categoria": "Categoria",
@@ -45,11 +46,20 @@ def campos_do_lancamento(prefixo: str, atual: dict | None = None) -> dict:
     return {"categoria": categoria, "descricao": descricao, "valor": valor, "mes_referencia": mes}
 
 
-def salvar(l: dict, novos: dict) -> bool:
-    return componentes.conferir_obrigatorios(novos, OBRIGATORIOS) and bool(
-        componentes.chamar(api.editar_lancamento, l["id"], novos, sucesso="Lançamento atualizado.")
-    )
+@st.dialog("Editar lançamento", on_dismiss=componentes.encerrar_edicao)
+def dialogo_editar(l: dict) -> None:
+    with st.form(f"form_editar_{l['id']}", border=False):
+        novos = campos_do_lancamento(f"editar_{l['id']}", l)
+        if st.form_submit_button("Salvar alterações", type="primary"):
+            if componentes.conferir_obrigatorios(novos, OBRIGATORIOS) and componentes.chamar(
+                api.editar_lancamento, l["id"], novos, sucesso="Lançamento atualizado."
+            ):
+                componentes.encerrar_edicao()
+                st.rerun()
 
+
+if (editando := componentes.edicao_pendente()) is not None:
+    dialogo_editar(editando)
 
 st.title("Lançamentos", anchor=False)
 
@@ -70,15 +80,15 @@ with st.expander("Novo lançamento"):
 
 lancamentos = componentes.chamar(api.listar_lancamentos, mes, categoria) or []
 total = sum((Decimal(l["valor"]) for l in lancamentos), Decimal("0"))
-componentes.tabela_registros(
+editar = componentes.tabela_registros(
     "lanc",
     lancamentos,
     lambda l: {"Descrição": l["descricao"], "Categoria": ROTULOS_CATEGORIA[l["categoria"]], "Valor": l["valor"]},
-    nome="Lançamento",
     titulo=lambda l: l["descricao"],
-    formulario=lambda l: campos_do_lancamento(f"editar_{l['id']}", l),
-    salvar=salvar,
     excluir=api.excluir_lancamento,
+    plural="lançamentos",
     total=f"Total {formatos.moeda(total)}",
     vazio="Nenhum lançamento para o filtro selecionado.",
 )
+if editar is not None:
+    componentes.pedir_edicao(editar)

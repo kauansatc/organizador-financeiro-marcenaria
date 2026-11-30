@@ -2,7 +2,7 @@
 
 from streamlit.testing.v1 import AppTest
 
-from ui.componentes import faltando
+from ui.componentes import descrever, faltando
 
 REGISTROS = [
     {"id": 1, "descricao": "Aluguel", "valor": "2500.00", "status": "PENDENTE"},
@@ -22,20 +22,26 @@ def _pagina():
     from tests.ui.test_componentes import REGISTROS
     from ui import componentes
 
+    from ui.cliente_api import ErroAPI
+
     excluidos = st.session_state.setdefault("excluidos", [])
-    salvos = st.session_state.setdefault("salvos", [])
-    componentes.tabela_registros(
+
+    def excluir(id_: int) -> None:
+        if id_ in st.session_state.get("recusar", ()):
+            raise ErroAPI(409, "Tem débitos cadastrados.")
+        excluidos.append(id_)
+    componentes.confirmar_exclusao()
+    editado = componentes.tabela_registros(
         "r",
         REGISTROS,
         lambda r: {"Descrição": r["descricao"], "Valor": r["valor"], "Situação": r["status"].title()},
-        nome="Registro",
         titulo=lambda r: r["descricao"],
-        formulario=lambda r: {"descricao": st.text_input("Descrição", value=r["descricao"], key=f"ed_{r['id']}")},
-        salvar=lambda r, dados: salvos.append((r["id"], dados)) is None,
-        excluir=excluidos.append,
+        excluir=excluir,
         aviso_exclusao="Regra de exclusão.",
         total="Total R$ 3.320,45",
     )
+    if editado is not None:
+        st.session_state["editou"] = editado["id"]
     if componentes.conferir_obrigatorios({"a": "", "b": None}, {"a": "Campo A", "b": "Campo B"}):
         st.write("ok")
 
@@ -47,9 +53,10 @@ def _abrir():
     return at
 
 
-def selecionar(at, linha: int, chave: str = "tabela_r_0"):
+def selecionar(at, linha: int | list[int], chave: str = "tabela_r_0"):
     """AppTest não clica no canvas da tabela; a seleção entra pelo estado do widget."""
-    at.session_state[chave] = {"selection": {"rows": [linha], "columns": [], "cells": []}}
+    linhas = linha if isinstance(linha, list) else [linha]
+    at.session_state[chave] = {"selection": {"rows": linhas, "columns": [], "cells": []}}
     at.run()
 
 
@@ -63,23 +70,21 @@ def test_tabela_valor_numerico_exibido_em_reais():
     assert "Total R$ 3.320,45" in [m.value for m in at.markdown]
 
 
-def test_sem_selecao_nao_ha_dialogo_nem_barra_de_acoes():
+def test_acoes_desabilitadas_sem_selecao():
     at = _abrir()
-    assert not any(b.key in ("excluir_r", "editar_r") for b in at.button)
-    assert not any(t.key and t.key.startswith("ed_") for t in at.text_input)
+    assert at.button(key="editar_r").disabled
+    assert at.button(key="excluir_r").disabled
 
 
-def test_clicar_na_linha_abre_o_registro_preenchido():
+def test_selecionar_e_editar_devolve_o_registro():
     at = _abrir()
     selecionar(at, 1)
-    assert at.text_input(key="ed_2").value == "Cola"
-    at.text_input(key="ed_2").input("Cola branca")
-    next(b for b in at.button if b.label == "Salvar alterações").click().run()
-    assert at.session_state["salvos"] == [(2, {"descricao": "Cola branca"})]
-    assert not any(t.key == "ed_2" for t in at.text_input)  # salvou: diálogo fechado, linha desmarcada
+    assert not at.button(key="editar_r").disabled
+    at.button(key="editar_r").click().run()
+    assert at.session_state["editou"] == 2
 
 
-def test_excluir_pede_confirmacao_e_cancelar_volta_ao_formulario():
+def test_excluir_abre_dialogo_com_aviso_e_cancelar_nao_exclui():
     at = _abrir()
     selecionar(at, 0)
     at.button(key="excluir_r").click().run()
@@ -87,28 +92,61 @@ def test_excluir_pede_confirmacao_e_cancelar_volta_ao_formulario():
     assert any("Regra de exclusão." in i.value for i in at.info)
     at.button(key="exclusao_cancelar").click().run()
     assert at.session_state["excluidos"] == []
-    assert at.text_input(key="ed_1").value == "Aluguel"  # de volta ao formulário
 
 
-def test_confirmar_exclui_e_desmarca_a_linha():
+def test_confirmar_exclui_e_limpa_a_selecao():
     at = _abrir()
     selecionar(at, 0)
     at.button(key="excluir_r").click().run()
     at.button(key="exclusao_confirmar").click().run()
     assert at.session_state["excluidos"] == [1]
-    assert not any(t.key == "ed_1" for t in at.text_input)  # a tabela ganhou chave nova, sem seleção
-
-
-def test_fechar_o_dialogo_desmarca_a_linha():
-    at = _abrir()
-    selecionar(at, 0)
-    # AppTest não fecha diálogos; o X chama on_dismiss=fechar_registro, que troca a chave da tabela
-    at.session_state["_versao_tabelas"] = 1
-    at.run()
-    assert not any(t.key == "ed_1" for t in at.text_input)
-    assert at.session_state["salvos"] == []
+    assert at.button(key="editar_r").disabled  # a tabela ganhou chave nova, sem seleção
 
 
 def test_conferir_obrigatorios_mostra_todos():
     at = _abrir()
     assert at.error[0].value == "Preencha: Campo A, Campo B."
+
+
+def test_descrever_um_e_varios():
+    assert descrever(["Aluguel"]) == "Aluguel"
+    assert descrever(["A", "B"], "lançamentos") == "2 lançamentos (A, B)"
+    assert descrever([str(i) for i in range(7)]) == "7 registros (0, 1, 2, 3, 4 e mais 2)"
+
+
+def test_varias_linhas_desabilitam_editar():
+    at = _abrir()
+    selecionar(at, [0, 1])
+    assert at.button(key="editar_r").disabled
+    assert not at.button(key="excluir_r").disabled
+
+
+def test_excluir_varios_uma_confirmacao_e_cancelar_nao_exclui():
+    at = _abrir()
+    selecionar(at, [0, 1])
+    at.button(key="excluir_r").click().run()
+    assert any("2 registros (Aluguel, Cola)" in m.value for m in at.markdown)
+    at.button(key="exclusao_cancelar").click().run()
+    assert at.session_state["excluidos"] == []
+
+
+def test_confirmar_exclui_todos_os_selecionados():
+    at = _abrir()
+    selecionar(at, [0, 1])
+    at.button(key="excluir_r").click().run()
+    at.button(key="exclusao_confirmar").click().run()
+    assert at.session_state["excluidos"] == [1, 2]
+    assert at.button(key="excluir_r").disabled  # seleção limpa
+
+
+def test_recusa_parcial_informa_qual_nao_foi_excluido():
+    at = _abrir()
+    at.session_state["recusar"] = [2]
+    selecionar(at, [0, 1])
+    at.button(key="excluir_r").click().run()
+    at.button(key="exclusao_confirmar").click().run()
+    assert at.session_state["excluidos"] == [1]
+    assert at.session_state["_aviso"] == (
+        "erro",
+        "Não foi possível concluir para: Cola (Tem débitos cadastrados.). O outro foi concluído.",
+    )

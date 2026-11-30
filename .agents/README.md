@@ -53,7 +53,7 @@ Dois cuidados encontrados neste projeto:
 
 - **Linux com AppArmor (Ubuntu 23.10+):** o Chrome não sobe ("No usable sandbox!"). Passe `--args "--no-sandbox"`, só para uso local.
 - **Widgets do Streamlit:** o clique do CDP (`agent-browser click @e3`) não dispara botões, `segmented_control` nem menus. Clique pelo DOM: `agent-browser eval 'el.click()'`.
-- **Tabelas (`st.dataframe`):** a grade é desenhada num canvas, então não há elemento por linha para `el.click()`, e o `agent-browser mouse` também não chegou à grade. Dispare `pointerdown`/`pointerup`/`click` em JS nas coordenadas da célula. Veja `linha` e `cabecalho` no roteiro: a linha `i` fica 35px abaixo do cabeçalho por linha, e a caixa de seleção fica na primeira coluna. Clicar na linha abre o diálogo do registro; espere por ele com `$AB wait '[role=dialog]'`.
+- **Tabelas (`st.dataframe`):** a grade é desenhada num canvas, então não há elemento por linha para `el.click()`, e o `agent-browser mouse` também não chegou à grade. Dispare `pointerdown`/`pointerup`/`click` em JS nas coordenadas da célula. Veja `linha` e `cabecalho` no roteiro: a linha `i` fica 35px abaixo do cabeçalho por linha, e a caixa de seleção fica na primeira coluna. A seleção é múltipla: cada `linha i` marca ou desmarca aquela linha. Com um diálogo aberto, clique nos botões dele por `[role=dialog] button`, porque a barra atrás tem um Excluir com o mesmo texto.
 
 ### Roteiro (design U10 de `melhorar-ux-interface`, atualizado em `redesenhar-visual-interface`)
 
@@ -74,7 +74,7 @@ grade() {  # grade <x relativo> <y relativo> [n-ésima tabela]: clique no canvas
     el.dispatchEvent(new PointerEvent('pointerup',o)); el.dispatchEvent(new MouseEvent('click',o))})()"
   sleep 2
 }
-linha() { grade 16 $((35 + 35 * $1 + 17)) "$2"; $AB wait '[role=dialog]'; }  # linha <i>: abre o diálogo
+linha() { grade 16 $((35 + 35 * $1 + 17)) "$2"; }   # linha <i a partir de 0>: marca a seleção
 cabecalho() { grade "$1" 17 "$2"; }                  # cabecalho <x da coluna>: ordena
 entrar() {  # entrar <login> <senha>
   $AB open http://localhost:8501/sair
@@ -86,11 +86,10 @@ for tela in "1366 900" "390 844"; do
   $AB set viewport $tela
   entrar financeiro financeiro123
   $AB screenshot "lancamentos-${tela% *}.png"
-  linha 0; $AB screenshot "lancamento-dialogo-${tela% *}.png"       # formulário preenchido + Excluir
-  $AB press Escape; sleep 1.5                                         # fecha e desmarca a linha
+  linha 0; $AB screenshot "lancamento-selecionado-${tela% *}.png"   # Editar e Excluir habilitados
   clicar "Clientes e débitos"; $AB screenshot "debitos-${tela% *}.png"
-  linha 0; clicar "Excluir"; clicar "Cancelar"                       # DEF-03: volta ao formulário
-  $AB press Escape; sleep 1.5
+  linha 0; clicar "Excluir"; clicar "Cancelar"                       # DEF-03: nada é excluído
+  linha 0; linha 1; $AB screenshot "debitos-dois-${tela% *}.png"     # Editar desabilitado; Excluir em lote
   clicar "Ver atrasados";      $AB screenshot "atrasados-${tela% *}.png" # filtro Atrasado, mês desabilitado
   clicar "Mês atual"                                                  # tira o filtro, volta ao mês corrente
   clicar "Resumo mensal";      $AB screenshot "resumo-${tela% *}.png"
@@ -108,7 +107,7 @@ $AB close
 
 Confira nas capturas:
 - as tabelas mostram valores em R$ alinhados à direita e rolam na horizontal a 390px;
-- clicar numa linha abre o diálogo do registro, e fechá-lo desmarca a linha;
+- sem linha selecionada, Editar e Excluir ficam desabilitados; com duas, só Editar fica desabilitado;
 - "Ver atrasados" aplica o filtro Atrasado, e "Mês atual" o retira;
 - os rótulos dos filtros ficam na mesma altura;
 - o aviso de atraso soma os débitos de todos os meses.

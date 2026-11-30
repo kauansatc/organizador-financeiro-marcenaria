@@ -46,22 +46,20 @@
   - resumo com três indicadores.
   Rodar `make test` com tudo verde e regenerar `evidencias/testes-etapa6.md`.
 
-## 5. Diálogo ao clicar na linha e atalhos (V1 revista, V6)
+## 5. Atalhos (V6) e diálogo ao clicar na linha (revertido)
 
-- [x] 5.1 Trocar a barra de ações pelo diálogo aberto ao clicar na linha, nas tabelas de lançamentos, débitos e clientes, com a confirmação de exclusão no mesmo diálogo e a seleção limpa ao fechar (`on_dismiss`). Reescrever `tests/ui/test_componentes.py` e os dois DEF-03 para cobrir:
-  - a seleção abre o diálogo preenchido;
-  - Excluir → Cancelar volta ao formulário e não exclui;
-  - Confirmar exclui;
-  - fechar o diálogo desmarca a linha;
-  - débito pendente oferece só Marcar recebido; recebido, só Marcar pendente;
-  - exclusão de cliente mostra o aviso da regra.
-  Verificar com `make test`.
+- [x] 5.1 ~~Trocar a barra de ações pelo diálogo aberto ao clicar na linha~~ — implementado no commit `04cbd75` e revertido na 5.5.
 - [x] 5.2 Botão "Mês atual" em Lançamentos, Débitos e Resumo, com testes de: desabilitado no mês corrente; clique volta ao mês corrente; em Débitos, o clique também retira o filtro Atrasado. Verificar com `make test`.
 - [x] 5.3 "Ver atrasados":
   - em Débitos, aplica o filtro Atrasado e some com ele aplicado; sai a frase "Escolha a situação Atrasado para vê-los.";
   - no Resumo, spike do `st.switch_page` com o filtro gravado no `session_state` (plano B da V6 se o filtro não chegar); botão só para o Financeiro.
   Testes para os dois casos e para o CEO sem o botão. Verificar com `make test`.
 - [x] 5.4 Atualizar o roteiro de `.agents/README.md` (clicar na linha e esperar o diálogo), verificar com o agent-browser a 1366×900 e 390×844, como Financeiro e como CEO, rodar `make test` e regenerar `evidencias/testes-etapa6.md`.
+
+- [x] 5.5 Voltar à barra de ações da tarefa 2.1, mantendo os atalhos da 5.2 e da 5.3: restaurar `tabela_registros`, as páginas e os testes da barra, e o roteiro do agent-browser. Verificar com `make test`.
+
+- [x] 5.6 Seleção múltipla na tabela (`multi-row`): Editar só com uma linha; Excluir em lote com uma confirmação que nomeia os registros e mensagem das recusas parciais; Marcar recebido/pendente em lote só com situações iguais. Testes em `test_componentes.py` e nos dois DEF-03: Editar desabilitado com duas linhas; Cancelar em lote não exclui; Confirmar exclui todos; recusa parcial informada; mistura pendente/recebido desabilita Marcar recebido; dois pendentes recebidos de uma vez. Verificar com `make test`.
+- [x] 5.7 Verificar a seleção múltipla com o agent-browser a 1366×900 e 390×844, atualizar o roteiro de `.agents/README.md` e regenerar `evidencias/testes-etapa6.md`.
 
 ## Workflow follow-up
 

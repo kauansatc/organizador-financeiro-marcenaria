@@ -15,8 +15,8 @@ Para uma ferramenta de controle financeiro que o Financeiro usa todo dia, a inte
 
 - **Listas viram tabelas (BREAKING para a UI e os testes):**
   - Lançamentos, débitos e clientes passam a aparecer numa tabela com colunas formatadas: valor em R$ alinhado à direita, data em pt-BR e situação em texto.
-  - Clicar numa linha abre o registro num diálogo, com o formulário de edição, Excluir (com confirmação no próprio diálogo) e, nos débitos, Marcar recebido ou Marcar pendente.
-  - Não há barra de ações separada da tabela. Uma primeira versão com barra foi trocada porque selecionar a linha não tinha efeito visível.
+  - O usuário seleciona uma ou mais linhas, e uma barra de ações acima da tabela oferece Editar (só com uma), Excluir e, nos débitos, Marcar recebido ou Marcar pendente, aplicados a todas as selecionadas.
+  - Sem linha selecionada, as ações ficam desabilitadas.
   - Saem os cartões por registro e o menu "Mais ações".
 - **Tipografia própria:**
   - Uma família sem serifa com personalidade, servida pelo próprio servidor da interface, sem buscar nada na internet.
@@ -41,7 +41,7 @@ Para uma ferramenta de controle financeiro que o Financeiro usa todo dia, a inte
 
 ### Modified Capabilities
 - `interface-registros`:
-  - "Linha de registro em uma única faixa" e "Ações secundárias agrupadas" são substituídas por listagem em tabela e registro aberto em diálogo ao clicar na linha.
+  - "Linha de registro em uma única faixa" e "Ações secundárias agrupadas" são substituídas por listagem em tabela com seleção de linha e barra de ações.
   - Entra o atalho "Mês atual".
   - "Exclusão de cliente avisa a regra antes da confirmação" continua valendo.
   - Esta capability foi criada pela change `melhorar-ux-interface`, ainda não arquivada.
@@ -51,14 +51,14 @@ Para uma ferramenta de controle financeiro que o Financeiro usa todo dia, a inte
 ## Impact
 
 - **Código:**
-  - `ui/componentes.py`: `linha_registro` sai e entra um componente de tabela que abre o registro em diálogo ao clicar na linha.
+  - `ui/componentes.py`: `linha_registro` sai e entra um componente de tabela com barra de ações.
   - As páginas `ui/paginas/lancamentos.py`, `ui/paginas/clientes_debitos.py` e `ui/paginas/resumo.py`.
   - `ui/app.py` (ícones e título) e `ui/sessao_web.py` (CSS da página `/entrar`).
   - `.streamlit/config.toml`: tema, fontes e `enableStaticServing`.
   - Nova pasta de fontes em `ui/static/`, com arquivos sob licença OFL.
 - **Testes:**
-  - Os DEF-03 de lançamento e débito e `tests/ui/test_componentes.py` trocam o gatilho: de `menu_button` para seleção de linha mais botões do diálogo.
+  - Os DEF-03 de lançamento e débito e `tests/ui/test_componentes.py` trocam o gatilho: de `menu_button` para seleção de linha mais botão da barra.
   - `test_resumo_ui.py` passa a conferir a nova disposição.
 - **Sem mudança na API, no domínio, no banco nem nas dependências Python.**
-- **Documentação:** README (divergências) e `.agents/README.md` (o roteiro do agent-browser precisa clicar na linha da tabela e esperar o diálogo).
+- **Documentação:** README (divergências) e `.agents/README.md` (o roteiro do agent-browser precisa selecionar a linha na tabela).
 - **Ordem de arquivamento:** `implementar-organizador-financeiro`, depois `melhorar-ux-interface` e por fim esta change.

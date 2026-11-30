@@ -4,7 +4,7 @@ PAGINA = "paginas/clientes_debitos.py"
 
 
 def selecionar(at, chave: str = "debito", linha: int = 0):
-    """Clicar na linha abre o diálogo. AppTest não clica no canvas da tabela; a seleção entra pelo estado do widget."""
+    """AppTest não clica no canvas da tabela; a seleção entra pelo estado do widget."""
     at.session_state[f"tabela_{chave}_0"] = {"selection": {"rows": [linha], "columns": [], "cells": []}}
     at.run()
 
@@ -20,7 +20,6 @@ def test_def03_cancelar_exclusao_de_debito(api_falsa):
     assert at.button(key="exclusao_cancelar")
     at.button(key="exclusao_cancelar").click().run()
     api_falsa.excluir_debito.assert_not_called()
-    assert at.text_input(key="editar_debito_3_descricao").value == "Armário planejado"  # volta ao formulário
 
 
 def test_confirmar_exclusao_de_debito(api_falsa):
@@ -76,17 +75,16 @@ def test_tabela_de_debitos(api_falsa):
     df = at.dataframe[0].value
     assert list(df.columns) == ["Descrição", "Cliente", "Previsão", "Valor", "Situação"]
     assert df.iloc[0].tolist() == ["Armário planejado", "Móveis Silva", "10/11/2026", 4000.0, "Atrasado"]
-    assert not any(b.key in ("receber_debito", "excluir_debito") for b in at.button)  # só no diálogo
+    assert at.button(key="receber_debito").disabled  # nada selecionado
 
 
 def test_pendente_selecionado_oferece_so_marcar_recebido(api_falsa):
     at = abrir(FINANCEIRO, PAGINA)
     selecionar(at)
-    assert at.button(key="receber_debito")
+    assert not at.button(key="receber_debito").disabled
     assert not any(b.key == "pendente_debito" for b in at.button)
     clicar(at, "receber_debito")
     api_falsa.alterar_situacao.assert_called_once_with(3, "RECEBIDO")
-    assert not any(b.key == "receber_debito" for b in at.button)  # diálogo fechado
 
 
 def test_recebido_selecionado_oferece_marcar_pendente(api_falsa):
@@ -100,9 +98,10 @@ def test_recebido_selecionado_oferece_marcar_pendente(api_falsa):
     api_falsa.alterar_situacao.assert_called_once_with(3, "PENDENTE")
 
 
-def test_clicar_no_debito_abre_dialogo_de_edicao(api_falsa):
+def test_editar_debito_em_dialogo(api_falsa):
     at = abrir(FINANCEIRO, PAGINA)
     selecionar(at)
+    clicar(at, "editar_debito")
     assert at.text_input(key="editar_debito_3_descricao").value == "Armário planejado"
     next(b for b in at.button if b.label == "Salvar alterações").click().run()
     api_falsa.editar_debito.assert_called_once()
@@ -124,3 +123,27 @@ def test_cliente_sem_nome_nao_chama_api(api_falsa):
     next(b for b in at.button if b.label == "Adicionar").click().run()
     assert "Preencha: Nome do cliente." in [e.value for e in at.error]
     api_falsa.criar_cliente.assert_not_called()
+
+
+def _dois_debitos(api_falsa, status_segundo: str):
+    primeiro = api_falsa.listar_debitos.return_value[0]
+    api_falsa.listar_debitos.return_value = [
+        primeiro,
+        {**primeiro, "id": 4, "descricao": "Estante", "status": status_segundo, "atrasado": False},
+    ]
+    at = abrir(FINANCEIRO, PAGINA)
+    at.session_state["tabela_debito_0"] = {"selection": {"rows": [0, 1], "columns": [], "cells": []}}
+    at.run()
+    return at
+
+
+def test_receber_dois_pendentes_de_uma_vez(api_falsa):
+    at = _dois_debitos(api_falsa, "PENDENTE")
+    clicar(at, "receber_debito")
+    assert [c.args for c in api_falsa.alterar_situacao.call_args_list] == [(3, "RECEBIDO"), (4, "RECEBIDO")]
+
+
+def test_situacoes_misturadas_desabilitam_marcar_recebido(api_falsa):
+    at = _dois_debitos(api_falsa, "RECEBIDO")
+    assert at.button(key="receber_debito").disabled
+    assert not any(b.key == "pendente_debito" for b in at.button)

@@ -8,6 +8,7 @@ import streamlit as st
 from ui import cliente_api, componentes, formatos
 
 api = cliente_api.conectar()
+componentes.confirmar_exclusao()
 OBRIGATORIOS_DEBITO = {
     "cliente_id": "Cliente",
     "descricao": "Descrição",
@@ -51,28 +52,70 @@ def campos_do_debito(prefixo: str, atual: dict | None = None) -> dict:
     }
 
 
-# ------------------------------------------------ ações do diálogo do registro
-def salvar_debito(d: dict, novos: dict) -> bool:
-    return componentes.conferir_obrigatorios(novos, OBRIGATORIOS_DEBITO) and bool(
-        componentes.chamar(api.editar_debito, d["id"], novos, sucesso="Débito atualizado.")
-    )
+# ----------------------------------------------------- diálogos de edição
+@st.dialog("Editar débito", on_dismiss=componentes.encerrar_edicao)
+def dialogo_editar_debito(d: dict) -> None:
+    with st.form(f"form_editar_debito_{d['id']}", border=False):
+        novos = campos_do_debito(f"editar_debito_{d['id']}", d)
+        if st.form_submit_button("Salvar alterações", type="primary"):
+            if componentes.conferir_obrigatorios(novos, OBRIGATORIOS_DEBITO) and componentes.chamar(
+                api.editar_debito, d["id"], novos, sucesso="Débito atualizado."
+            ):
+                componentes.encerrar_edicao()
+                st.rerun()
 
 
-def salvar_cliente(c: dict, novos: dict) -> bool:
-    return componentes.conferir_obrigatorios(novos, OBRIGATORIOS_CLIENTE) and bool(
-        componentes.chamar(api.editar_cliente, c["id"], novos["nome"], sucesso="Cliente atualizado.")
-    )
+@st.dialog("Editar cliente", on_dismiss=componentes.encerrar_edicao)
+def dialogo_editar_cliente(c: dict) -> None:
+    with st.form(f"form_editar_cliente_{c['id']}", border=False):
+        nome = st.text_input("Nome do cliente", value=c["nome"], max_chars=150, key=f"editar_cliente_{c['id']}_nome")
+        if st.form_submit_button("Salvar alterações", type="primary"):
+            if componentes.conferir_obrigatorios({"nome": nome}, OBRIGATORIOS_CLIENTE) and componentes.chamar(
+                api.editar_cliente, c["id"], nome, sucesso="Cliente atualizado."
+            ):
+                componentes.encerrar_edicao()
+                st.rerun()
 
 
-def botao_situacao(d: dict) -> bool:
-    """Ação extra dos débitos: alterna entre recebido e pendente. Devolve True se alterou."""
-    if d["status"] == "PENDENTE":
-        return st.button("Marcar recebido", icon=":material/check:", key="receber_debito") and bool(
-            componentes.chamar(api.alterar_situacao, d["id"], "RECEBIDO", sucesso="Débito marcado como recebido.")
-        )
-    return st.button("Marcar pendente", icon=":material/undo:", key="pendente_debito") and bool(
-        componentes.chamar(api.alterar_situacao, d["id"], "PENDENTE", sucesso="Débito voltou para pendente.")
-    )
+if (editando := componentes.edicao_pendente()) is not None:
+    if editando["_tipo"] == "debito":
+        dialogo_editar_debito(editando)
+    else:
+        dialogo_editar_cliente(editando)
+
+
+def _alterar_situacao(debitos: list[dict], status: str, sucesso: str) -> None:
+    def alterar(id_: int) -> None:
+        api.alterar_situacao(id_, status)
+
+    try:
+        componentes.em_lote(alterar, debitos, lambda d: d["descricao"])
+    except componentes.ErroLote as erro:
+        componentes.avisar(str(erro), "erro")
+    else:
+        componentes.avisar(sucesso)
+    st.rerun()
+
+
+def botao_situacao(selecionados: list[dict]) -> None:
+    """Ação extra da barra dos débitos: alterna entre recebido e pendente, para todos os selecionados.
+
+    Com situações diferentes na seleção, Marcar recebido fica desabilitado (um clique não faz
+    coisas diferentes em linhas diferentes).
+    """
+    situacoes = {d["status"] for d in selecionados}
+    if situacoes == {"RECEBIDO"}:
+        if st.button("Marcar pendente", icon=":material/undo:", key="pendente_debito"):
+            n = len(selecionados)
+            _alterar_situacao(selecionados, "PENDENTE", "Débito voltou para pendente." if n == 1 else f"{n} débitos voltaram para pendente.")
+        return
+    misturado = len(situacoes) > 1
+    if st.button(
+        "Marcar recebido", icon=":material/check:", key="receber_debito", disabled=not selecionados or misturado,
+        help="Selecione só débitos pendentes ou só recebidos." if misturado else None,
+    ):
+        n = len(selecionados)
+        _alterar_situacao(selecionados, "RECEBIDO", "Débito marcado como recebido." if n == 1 else f"{n} débitos marcados como recebidos.")
 
 
 def ver_atrasados() -> None:
@@ -138,7 +181,7 @@ if visao == "Débitos a receber":
         debitos = componentes.chamar(api.listar_debitos, mes, filtro_cliente, filtro_situacao) or []
 
     total = sum((Decimal(d["valor"]) for d in debitos), Decimal("0"))
-    componentes.tabela_registros(
+    editar = componentes.tabela_registros(
         "debito",
         debitos,
         lambda d: {
@@ -148,15 +191,15 @@ if visao == "Débitos a receber":
             "Valor": d["valor"],
             "Situação": componentes.situacao_exibida(d["status"], d["atrasado"]),
         },
-        nome="Débito a receber",
         titulo=lambda d: d["descricao"],
-        formulario=lambda d: campos_do_debito(f"editar_debito_{d['id']}", d),
-        salvar=salvar_debito,
         excluir=api.excluir_debito,
         acoes_extra=botao_situacao,
+        plural="débitos",
         total=f"Total {formatos.moeda(total)}",
         vazio="Nenhum débito para o filtro selecionado.",
     )
+    if editar is not None:
+        componentes.pedir_edicao({**editar, "_tipo": "debito"})
 
 # -------------------------------------------------------------- clientes
 else:
@@ -169,17 +212,15 @@ else:
                 ):
                     st.rerun()
 
-    componentes.tabela_registros(
+    editar = componentes.tabela_registros(
         "cliente",
         clientes,
         lambda c: {"Nome": c["nome"]},
-        nome="Cliente",
         titulo=lambda c: c["nome"],
-        formulario=lambda c: {
-            "nome": st.text_input("Nome do cliente", value=c["nome"], max_chars=150, key=f"editar_cliente_{c['id']}_nome")
-        },
-        salvar=salvar_cliente,
         excluir=api.excluir_cliente,
         aviso_exclusao=AVISO_EXCLUSAO_CLIENTE,
+        plural="clientes",
         vazio="Nenhum cliente cadastrado.",
     )
+    if editar is not None:
+        componentes.pedir_edicao({**editar, "_tipo": "cliente"})

@@ -11,26 +11,41 @@ Lançamentos, débitos e clientes SHALL ser listados numa tabela com uma linha p
 
 #### Scenario: Tela estreita
 - **WHEN** a tabela é exibida numa janela de 390px de largura
-- **THEN** a tabela rola na horizontal e clicar numa linha continua abrindo o registro
+- **THEN** a tabela rola na horizontal e as ações continuam visíveis acima dela
 
-### Requirement: Registro aberto ao clicar na linha
-Clicar numa linha da tabela SHALL abrir um diálogo com o registro preenchido no formulário de edição e as ações sobre ele: Salvar e Excluir e, nos débitos, Marcar recebido ou Marcar pendente, conforme a situação. Excluir SHALL pedir confirmação dentro do mesmo diálogo, e nada é excluído até o usuário confirmar. Fechar o diálogo SHALL desmarcar a linha. A tela MUST NOT ter uma barra de ações separada da tabela.
+### Requirement: Ações sobre as linhas selecionadas
+O usuário SHALL selecionar uma ou mais linhas da tabela para agir sobre elas. Uma barra acima da tabela SHALL oferecer Editar e Excluir e, nos débitos, Marcar recebido ou Marcar pendente, conforme a situação. Sem linha selecionada, as ações MUST ficar desabilitadas.
 
-#### Scenario: Abrir lançamento
-- **WHEN** o usuário clica na linha "Chapas de MDF"
-- **THEN** abre o diálogo com descrição, categoria, valor e mês preenchidos
+#### Scenario: Nada selecionado
+- **WHEN** a tabela de lançamentos é exibida sem linha selecionada
+- **THEN** os botões Editar e Excluir aparecem desabilitados
 
-#### Scenario: Débito pendente
-- **WHEN** o usuário clica num débito pendente
-- **THEN** o diálogo oferece Marcar recebido e não oferece Marcar pendente
+#### Scenario: Débito pendente selecionado
+- **WHEN** o usuário seleciona um débito pendente
+- **THEN** a barra oferece Editar, Excluir e Marcar recebido, e não oferece Marcar pendente
 
-#### Scenario: Excluir com Cancelar
-- **WHEN** o usuário clica em Excluir no diálogo e depois em Cancelar
-- **THEN** o diálogo volta ao formulário e o registro continua na lista
+#### Scenario: Excluir passa pela confirmação
+- **WHEN** o usuário seleciona um lançamento e clica em Excluir
+- **THEN** abre o diálogo de confirmação, e nada é excluído até ele confirmar
 
-#### Scenario: Fechar sem salvar
-- **WHEN** o usuário fecha o diálogo sem salvar
-- **THEN** o registro não muda e a linha fica desmarcada
+### Requirement: Ações em lote
+Com várias linhas selecionadas, Editar MUST ficar desabilitado. Excluir SHALL valer para todas, com uma única confirmação que nomeia os registros. Marcar recebido SHALL valer só quando todas estiverem pendentes, e Marcar pendente só quando todas estiverem recebidas. Se parte de uma exclusão for recusada, a interface SHALL informar quais registros não foram excluídos e por quê.
+
+#### Scenario: Várias linhas selecionadas
+- **WHEN** o usuário seleciona dois lançamentos
+- **THEN** Editar fica desabilitado, e Excluir abre uma confirmação que nomeia os dois; Cancelar não exclui nenhum
+
+#### Scenario: Receber vários débitos
+- **WHEN** o usuário seleciona dois débitos pendentes e clica em Marcar recebido
+- **THEN** os dois passam a recebidos
+
+#### Scenario: Seleção com situações diferentes
+- **WHEN** o usuário seleciona um débito pendente e um recebido
+- **THEN** Marcar recebido aparece desabilitado
+
+#### Scenario: Exclusão em lote com recusa parcial
+- **WHEN** o usuário exclui dois clientes e um deles tem débitos
+- **THEN** o cliente sem débitos é excluído, e a interface informa que o outro não foi excluído e o motivo
 
 ### Requirement: Atalho para o mês atual
 As telas de Lançamentos, Débitos e Resumo SHALL ter um botão "Mês atual" junto ao seletor de mês, que seleciona o mês corrente. O botão MUST ficar desabilitado quando o mês corrente já estiver selecionado. Na tela de Débitos, o botão também SHALL retirar o filtro de situação Atrasado.
@@ -54,5 +69,5 @@ As telas de Lançamentos, Débitos e Resumo SHALL ter um botão "Mês atual" jun
 **Migration**: Ver "Registros listados em tabela".
 
 ### Requirement: Ações secundárias agrupadas
-**Reason**: As ações passam para o diálogo aberto ao clicar na linha, sem um menu por registro.
-**Migration**: Ver "Registro aberto ao clicar na linha".
+**Reason**: As ações passam a ficar numa barra única sobre a linha selecionada, sem um menu por registro.
+**Migration**: Ver "Ações sobre as linhas selecionadas".
