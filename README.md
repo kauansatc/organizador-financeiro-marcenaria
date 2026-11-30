@@ -2,7 +2,7 @@
 
 Sistema interno para organizar o fluxo de caixa mensal de uma marcenaria: custos fixos, custos variáveis, despesas variadas, débitos a receber de clientes e lucro esperado do mês. Todos os dados são lançados manualmente.
 
-Trabalho final de Engenharia de Software (SATC, Prof. Lucas Castellan). Os documentos das etapas estão em [`docs/`](docs/), e o plano desta implementação (Etapa 6) está na change OpenSpec [`openspec/changes/implementar-organizador-financeiro/`](openspec/changes/implementar-organizador-financeiro/).
+Trabalho final de Engenharia de Software (SATC, Prof. Lucas Castellan). Os documentos das etapas estão em [`docs/`](docs/), e o plano desta implementação (Etapa 6) está na change OpenSpec arquivada [`openspec/changes/archive/2026-11-30-implementar-organizador-financeiro/`](openspec/changes/archive/2026-11-30-implementar-organizador-financeiro/). As specs atuais de cada capacidade ficam em [`openspec/specs/`](openspec/specs/).
 
 ## Como executar
 
@@ -127,7 +127,7 @@ Para listar só esses testes: `.venv/bin/pytest -v -k "ct0 or def0"`.
 
 ## Divergências em relação aos documentos das etapas
 
-Registre-as na seção "o que mudou" do relatório final (Etapa 8). O detalhe de cada uma está no [design.md](openspec/changes/implementar-organizador-financeiro/design.md).
+Registre-as na seção "o que mudou" do relatório final (Etapa 8). O detalhe de cada uma está no [design.md](openspec/changes/archive/2026-11-30-implementar-organizador-financeiro/design.md).
 
 | Documento | Previsto | Implementado | Motivo |
 |---|---|---|---|
