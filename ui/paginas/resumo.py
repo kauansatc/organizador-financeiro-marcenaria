@@ -1,6 +1,5 @@
 """Resumo mensal: totais por categoria, recebimentos e lucro esperado (RF08, RF09)."""
 
-from datetime import date
 from decimal import Decimal
 
 import pandas as pd
@@ -9,11 +8,9 @@ import streamlit as st
 from ui import cliente_api, componentes, formatos
 
 api = cliente_api.conectar()
-MESES = formatos.opcoes_de_mes(date.today())
-MES_ATUAL = formatos.mes_iso(date.today())
 
 st.title("Resumo mensal", anchor=False)
-mes = st.selectbox("Mês", MESES, index=MESES.index(MES_ATUAL), format_func=formatos.mes, key="resumo_mes", width=200)
+mes = componentes.seletor_mes("Mês", "resumo_mes")
 
 r = componentes.chamar(api.resumo, mes)
 if r is None:
@@ -47,6 +44,10 @@ if r["quantidade_atrasados"]:
     st.warning(
         f"{r['quantidade_atrasados']} débito(s) em atraso neste mês, somando {formatos.moeda(r['total_atrasado'])}.",
     )
+    # Atalho só para o Financeiro: o CEO não tem a página de débitos (V6)
+    if st.session_state["usuario"]["perfil"] == "FINANCEIRO" and st.button("Ver atrasados", key="resumo_ver_atrasados"):
+        st.session_state["deb_filtro_situacao"] = "ATRASADO"
+        st.switch_page("paginas/clientes_debitos.py")
 
 st.subheader("Detalhamento", anchor=False)
 DETALHE = {

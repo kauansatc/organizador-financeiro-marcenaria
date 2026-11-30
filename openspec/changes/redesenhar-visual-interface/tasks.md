@@ -46,6 +46,23 @@
   - resumo com três indicadores.
   Rodar `make test` com tudo verde e regenerar `evidencias/testes-etapa6.md`.
 
+## 5. Diálogo ao clicar na linha e atalhos (V1 revista, V6)
+
+- [x] 5.1 Trocar a barra de ações pelo diálogo aberto ao clicar na linha, nas tabelas de lançamentos, débitos e clientes, com a confirmação de exclusão no mesmo diálogo e a seleção limpa ao fechar (`on_dismiss`). Reescrever `tests/ui/test_componentes.py` e os dois DEF-03 para cobrir:
+  - a seleção abre o diálogo preenchido;
+  - Excluir → Cancelar volta ao formulário e não exclui;
+  - Confirmar exclui;
+  - fechar o diálogo desmarca a linha;
+  - débito pendente oferece só Marcar recebido; recebido, só Marcar pendente;
+  - exclusão de cliente mostra o aviso da regra.
+  Verificar com `make test`.
+- [x] 5.2 Botão "Mês atual" em Lançamentos, Débitos e Resumo, com testes de: desabilitado no mês corrente; clique volta ao mês corrente; em Débitos, o clique também retira o filtro Atrasado. Verificar com `make test`.
+- [x] 5.3 "Ver atrasados":
+  - em Débitos, aplica o filtro Atrasado e some com ele aplicado; sai a frase "Escolha a situação Atrasado para vê-los.";
+  - no Resumo, spike do `st.switch_page` com o filtro gravado no `session_state` (plano B da V6 se o filtro não chegar); botão só para o Financeiro.
+  Testes para os dois casos e para o CEO sem o botão. Verificar com `make test`.
+- [x] 5.4 Atualizar o roteiro de `.agents/README.md` (clicar na linha e esperar o diálogo), verificar com o agent-browser a 1366×900 e 390×844, como Financeiro e como CEO, rodar `make test` e regenerar `evidencias/testes-etapa6.md`.
+
 ## Workflow follow-up
 
 - Arquivar `implementar-organizador-financeiro`, depois `melhorar-ux-interface` e por fim esta change.

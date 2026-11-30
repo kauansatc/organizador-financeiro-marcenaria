@@ -4,7 +4,7 @@ PAGINA = "paginas/clientes_debitos.py"
 
 
 def selecionar(at, chave: str = "debito", linha: int = 0):
-    """AppTest não clica no canvas da tabela; a seleção entra pelo estado do widget."""
+    """Clicar na linha abre o diálogo. AppTest não clica no canvas da tabela; a seleção entra pelo estado do widget."""
     at.session_state[f"tabela_{chave}_0"] = {"selection": {"rows": [linha], "columns": [], "cells": []}}
     at.run()
 
@@ -20,6 +20,7 @@ def test_def03_cancelar_exclusao_de_debito(api_falsa):
     assert at.button(key="exclusao_cancelar")
     at.button(key="exclusao_cancelar").click().run()
     api_falsa.excluir_debito.assert_not_called()
+    assert at.text_input(key="editar_debito_3_descricao").value == "Armário planejado"  # volta ao formulário
 
 
 def test_confirmar_exclusao_de_debito(api_falsa):
@@ -36,7 +37,30 @@ def test_aviso_geral_inclui_atraso_de_outro_mes(api_falsa):
     aviso = at.warning[0].value
     assert "1 débito(s) em atraso, somando R$ 750,00" in aviso
     assert "todos os meses" in aviso
+    assert "Escolha a situação" not in aviso  # o atalho substitui a frase
     api_falsa.listar_atrasados.assert_called_with()
+
+
+def test_ver_atrasados_aplica_o_filtro_e_some(api_falsa):
+    at = abrir(FINANCEIRO, PAGINA)
+    at.selectbox(key="deb_mes").set_value("2026-12").run()
+    at.button(key="ver_atrasados").click().run()
+    assert at.segmented_control(key="deb_filtro_situacao").value == "ATRASADO"
+    assert at.selectbox(key="deb_mes").disabled
+    assert at.dataframe[0].value["Descrição"].tolist() == ["Mesa de outubro"]
+    assert not any(b.key == "ver_atrasados" for b in at.button)
+
+
+def test_mes_atual_retira_o_filtro_atrasado(api_falsa):
+    at = abrir(FINANCEIRO, PAGINA)
+    atual = at.selectbox(key="deb_mes").value
+    assert at.button(key="deb_mes_atual").disabled
+    at.button(key="ver_atrasados").click().run()
+    assert not at.button(key="deb_mes_atual").disabled  # ainda há o filtro Atrasado a desfazer
+    at.button(key="deb_mes_atual").click().run()
+    assert at.segmented_control(key="deb_filtro_situacao").value is None
+    assert not at.selectbox(key="deb_mes").disabled
+    assert api_falsa.listar_debitos.call_args.args[0] == atual
 
 
 def test_filtro_atrasado_ignora_mes(api_falsa):
@@ -52,16 +76,17 @@ def test_tabela_de_debitos(api_falsa):
     df = at.dataframe[0].value
     assert list(df.columns) == ["Descrição", "Cliente", "Previsão", "Valor", "Situação"]
     assert df.iloc[0].tolist() == ["Armário planejado", "Móveis Silva", "10/11/2026", 4000.0, "Atrasado"]
-    assert at.button(key="receber_debito").disabled  # nada selecionado
+    assert not any(b.key in ("receber_debito", "excluir_debito") for b in at.button)  # só no diálogo
 
 
 def test_pendente_selecionado_oferece_so_marcar_recebido(api_falsa):
     at = abrir(FINANCEIRO, PAGINA)
     selecionar(at)
-    assert not at.button(key="receber_debito").disabled
+    assert at.button(key="receber_debito")
     assert not any(b.key == "pendente_debito" for b in at.button)
     clicar(at, "receber_debito")
     api_falsa.alterar_situacao.assert_called_once_with(3, "RECEBIDO")
+    assert not any(b.key == "receber_debito" for b in at.button)  # diálogo fechado
 
 
 def test_recebido_selecionado_oferece_marcar_pendente(api_falsa):
@@ -75,10 +100,9 @@ def test_recebido_selecionado_oferece_marcar_pendente(api_falsa):
     api_falsa.alterar_situacao.assert_called_once_with(3, "PENDENTE")
 
 
-def test_editar_debito_em_dialogo(api_falsa):
+def test_clicar_no_debito_abre_dialogo_de_edicao(api_falsa):
     at = abrir(FINANCEIRO, PAGINA)
     selecionar(at)
-    clicar(at, "editar_debito")
     assert at.text_input(key="editar_debito_3_descricao").value == "Armário planejado"
     next(b for b in at.button if b.label == "Salvar alterações").click().run()
     api_falsa.editar_debito.assert_called_once()

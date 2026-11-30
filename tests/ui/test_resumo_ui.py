@@ -96,3 +96,33 @@ def test_sidebar_nao_repete_perfil_igual_ao_nome(api_falsa):
     assert [c.value for c in at.sidebar.caption] == []
     at = abrir(FINANCEIRO)
     assert [c.value for c in at.sidebar.caption] == ["Financeiro"]
+
+
+def _com_atraso(api_falsa):
+    api_falsa.resumo.return_value = {**api_falsa.resumo.return_value, "quantidade_atrasados": 1, "total_atrasado": "750.00"}
+
+
+def test_mes_atual_no_resumo(api_falsa):
+    at = abrir(CEO)
+    atual = at.selectbox(key="resumo_mes").value
+    assert at.button(key="resumo_mes_atual").disabled
+    at.selectbox(key="resumo_mes").set_value(formatos.mes_anterior(atual)).run()
+    at.button(key="resumo_mes_atual").click().run()
+    assert at.selectbox(key="resumo_mes").value == atual
+
+
+def test_ver_atrasados_do_resumo_abre_debitos_filtrado(api_falsa):
+    _com_atraso(api_falsa)
+    at = abrir(FINANCEIRO, "paginas/resumo.py")
+    at.button(key="resumo_ver_atrasados").click().run()
+    assert not at.exception, at.exception
+    assert at.title[0].value == "Clientes e débitos"
+    assert at.segmented_control(key="deb_filtro_situacao").value == "ATRASADO"
+    assert at.dataframe[0].value["Descrição"].tolist() == ["Mesa de outubro"]
+
+
+def test_ceo_ve_aviso_sem_atalho(api_falsa):
+    _com_atraso(api_falsa)
+    at = abrir(CEO)
+    assert "1 débito(s) em atraso" in at.warning[0].value
+    assert not any(b.key == "resumo_ver_atrasados" for b in at.button)
