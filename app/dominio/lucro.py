@@ -1,7 +1,7 @@
 """Cálculo do lucro esperado (RF09, RN02, HU07).
 
-ATENÇÃO: fórmula PROVISÓRIA (Etapa 2 §7), pendente de validação com Financeiro,
-CEO e professor (B01). Este é o único lugar do sistema que calcula o lucro:
+Fórmula aprovada pelo Financeiro e pelo CEO na aceitação final (B01, Etapa 8).
+Este é o único lugar do sistema que calcula o lucro:
 para mudar a regra, altere apenas este arquivo e o teste correspondente.
 """
 

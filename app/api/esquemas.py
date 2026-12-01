@@ -96,4 +96,3 @@ class SaidaResumo(BaseModel):
     quantidade_atrasados: int
     lucro_esperado: Dinheiro
     formula_lucro: str
-    formula_provisoria: bool = True

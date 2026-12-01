@@ -57,7 +57,6 @@ def api_falsa():
         "quantidade_atrasados": 0,
         "lucro_esperado": "1229.55",
         "formula_lucro": "recebimentos previstos − custos fixos − custos variáveis − despesas variadas",
-        "formula_provisoria": True,
     }
     with mock.patch("ui.cliente_api.conectar", return_value=falsa):
         yield falsa

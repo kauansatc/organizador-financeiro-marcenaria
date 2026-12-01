@@ -44,7 +44,7 @@ O resumo SHALL apresentar o total de recebimentos previstos como a soma de todos
 - **THEN** o resumo indica o valor total atrasado e a quantidade de débitos atrasados
 
 ### Requirement: Lucro esperado mensal
-O resumo SHALL apresentar o lucro esperado calculado pela fórmula provisória: recebimentos previstos − custos fixos − custos variáveis − despesas variadas. A interface MUST exibir a fórmula utilizada e indicar que ela é provisória, pendente de validação. O resultado pode ser negativo.
+O resumo SHALL apresentar o lucro esperado calculado pela fórmula aprovada pelo Financeiro e pelo CEO: recebimentos previstos − custos fixos − custos variáveis − despesas variadas. A interface MUST exibir a fórmula utilizada. O resultado pode ser negativo.
 
 #### Scenario: Cálculo com dados conhecidos (HU07)
 - **WHEN** um mês tem recebimentos previstos de 5000,00, custos fixos de 2800,00, custos variáveis de 820,45 e despesas variadas de 150,00
@@ -56,7 +56,7 @@ O resumo SHALL apresentar o lucro esperado calculado pela fórmula provisória: 
 
 #### Scenario: Fórmula visível
 - **WHEN** o usuário visualiza o lucro esperado
-- **THEN** a fórmula utilizada é exibida junto ao valor com a indicação de que é provisória
+- **THEN** a fórmula utilizada é exibida junto ao valor
 
 ### Requirement: Resumo sempre derivado dos registros
 O resumo MUST ser calculado a partir dos lançamentos e débitos existentes no momento da consulta, sem armazenar totais. Qualquer inclusão, edição, exclusão ou mudança de situação SHALL ser refletida na consulta seguinte.

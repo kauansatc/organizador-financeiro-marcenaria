@@ -81,7 +81,7 @@ Regras de negócio, todas em `app/dominio/`:
 
 ## Onde alterar a fórmula do lucro
 
-A fórmula atual é **provisória** e ainda precisa ser validada com o Financeiro, o CEO e o professor (backlog B01):
+A fórmula foi aprovada pelo Financeiro e pelo CEO na aceitação final (backlog B01):
 
 ```
 lucro esperado = recebimentos previstos − custos fixos − custos variáveis − despesas variadas
@@ -135,7 +135,7 @@ Registre-as na seção "o que mudou" do relatório final (Etapa 8). O detalhe de
 | Etapa 5 §6 | Tabelas `usuario`, `cliente`, `debito_a_receber`, `lancamento_despesa` | Mais a tabela `sessao` | Login com token e logout que invalida a sessão (RNF03) |
 | Etapa 4 §6 | Três subclasses de `LancamentoDespesa` | Uma classe com o enum `Categoria` | As três têm os mesmos dados e regras; a tabela já era única (Etapa 5 §6) |
 | Etapa 4 §5 / RNF03 | Permissões a definir | CEO vê só o resumo e o lucro; Financeiro faz todo o resto | Casos de uso da Etapa 4 |
-| Etapa 2 §7 / RN02 | Fórmula do lucro a validar | Fórmula provisória, exibida com essa indicação | B01 continua pendente |
+| Etapa 2 §7 / RN02 | Fórmula do lucro a validar | Débitos previstos do mês entram como recebimentos | Aprovada pelo Financeiro e pelo CEO na aceitação final (B01) |
 | Etapa 2 RN03 / B12 | Pagamento parcial e atraso a definir | Atraso calculado (pendente com previsão vencida); parcial fora desta versão | Atraso não exige mudar o modelo; parcial exigiria uma tabela nova |
 | Etapa 5 §4 (Apresentação) | Login como tela da interface | Página `/entrar` fora do Streamlit e sessão em cookie HttpOnly | O Streamlit não grava cookies; sem isso, recarregar a página desconectava o usuário |
 | — | Cadastro de cliente sem requisito próprio | Cadastro mínimo; exclusão bloqueada se houver débitos | O CT-02 exige "cliente existente" |

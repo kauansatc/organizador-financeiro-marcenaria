@@ -38,7 +38,7 @@ with st.grid(3, gap="small"):  # larguras iguais
         height="stretch",
     )
     st.metric("Total de despesas", formatos.moeda(despesas), border=True, height="stretch")
-st.caption(f"Lucro esperado = {r['formula_lucro']}. Fórmula provisória, pendente de validação.")  # RN02
+st.caption(f"Lucro esperado = {r['formula_lucro']}. Fórmula aprovada pelo Financeiro e pelo CEO.")  # RN02
 
 if r["quantidade_atrasados"]:
     st.warning(

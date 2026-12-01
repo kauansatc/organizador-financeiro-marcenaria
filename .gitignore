@@ -4,3 +4,6 @@ data/
 __pycache__/
 *.pyc
 .pytest_cache/
+.venv-relatorio/
+relatorio/rascunho.docx
+relatorio/figuras/

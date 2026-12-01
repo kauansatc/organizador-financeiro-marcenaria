@@ -29,3 +29,31 @@ run:
 
 test:
 	$(BIN)/pytest -q
+
+# ------------------------------------------------------------ relatório (Etapa 8)
+# make relatorio        rascunho .docx com as pendências como comentários do Word
+# make relatorio-final  versão de entrega, sem comentários (.docx e .pdf)
+RVENV := .venv-relatorio
+RSTAMP := $(RVENV)/.instalado
+RSRC := relatorio/relatorio_final.md
+RDEPS := $(RSRC) relatorio/md2docx.py relatorio/graficos.py relatorio/modelo-artigo.docx
+
+.PHONY: relatorio relatorio-final
+
+relatorio: relatorio/rascunho.docx
+
+relatorio-final: relatorio/relatorio_final.docx relatorio/relatorio_final.pdf
+
+relatorio/rascunho.docx: $(RDEPS) | $(RSTAMP)
+	$(RVENV)/bin/python relatorio/md2docx.py $(RSRC) -o $@
+
+relatorio/relatorio_final.docx: $(RDEPS) | $(RSTAMP)
+	$(RVENV)/bin/python relatorio/md2docx.py $(RSRC) -o $@ --sem-comentarios
+
+relatorio/relatorio_final.pdf: relatorio/relatorio_final.docx
+	soffice -env:UserInstallation=file://$(CURDIR)/$(RVENV)/lo-perfil --headless --convert-to pdf --outdir relatorio $<
+
+$(RSTAMP): relatorio/requirements.txt
+	test -x $(RVENV)/bin/python || python3 -m venv $(RVENV)
+	$(RVENV)/bin/pip install -q -r relatorio/requirements.txt
+	touch $@

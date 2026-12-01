@@ -35,7 +35,7 @@ def test_ct04_resumo_totais(api, financeiro, mes_ct04):
     assert r["total_recebimentos_previstos"] == "5000.00"
     assert (r["total_recebido"], r["total_pendente"]) == ("1000.00", "4000.00")
     assert r["lucro_esperado"] == "1229.55"
-    assert r["formula_provisoria"] is True
+    assert "formula_provisoria" not in r
     assert "recebimentos previstos" in r["formula_lucro"]
 
 

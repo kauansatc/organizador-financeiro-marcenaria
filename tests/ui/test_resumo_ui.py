@@ -14,7 +14,7 @@ def test_resumo_formatado(api_falsa):
     assert m["Lucro esperado"] == "R$ 1.229,55"
     assert m["Recebimentos previstos"] == "R$ 5.000,00"
     assert m["Total de despesas"] == "R$ 3.770,45"
-    assert any("Fórmula provisória" in c.value for c in at.caption)
+    assert any("Fórmula aprovada" in c.value for c in at.caption)
 
 
 def test_tres_indicadores_na_ordem(api_falsa):
