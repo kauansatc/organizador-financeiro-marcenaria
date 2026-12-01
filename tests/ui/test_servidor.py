@@ -99,6 +99,13 @@ def test_sair_com_sessao_ja_invalida(cliente, api_falsa):
     assert cliente.get("/sair").status_code == 303
 
 
+def test_login_com_bytes_invalidos_nao_quebra(cliente, api_falsa):
+    api_falsa.login.side_effect = ErroAPI(401, "Login ou senha inválidos.")
+    resposta = cliente.post("/entrar", content=b"login=abc\xff&senha=123")
+    assert resposta.status_code == 200
+    assert "Login ou senha inválidos." in resposta.text
+
+
 # ------------------------------------------- identidade visual (spec identidade-visual)
 import tomllib
 from pathlib import Path

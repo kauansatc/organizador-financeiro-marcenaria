@@ -120,6 +120,7 @@ def test_excluir_debito(api, financeiro, cliente):
 
 def test_inexistentes_404(api, financeiro):
     assert api.put("/clientes/999", json={"nome": "X"}, headers=financeiro).status_code == 404
+    assert api.put("/clientes/999", json={"nome": ""}, headers=financeiro).status_code == 404
     assert api.delete("/clientes/999", headers=financeiro).status_code == 404
     assert api.patch("/debitos/999/situacao", json={"status": "RECEBIDO"}, headers=financeiro).status_code == 404
     assert api.delete("/debitos/999", headers=financeiro).status_code == 404

@@ -19,6 +19,8 @@ st.set_page_config(page_title="Organizador financeiro", page_icon=":material/car
 componentes.mostrar_avisos()
 
 if "usuario" not in st.session_state:
+    if st.session_state.pop("_sessao_expirada", False):
+        componentes.pedir_novo_login("Sua sessão expirou. Entre novamente para continuar.")
     # Sessão vem do cookie gravado por /entrar (ui/sessao_web.py) e é validada na API
     # uma vez por sessão do navegador. Recarregar a página (F5) não perde o login.
     cookie = st.context.cookies.get(COOKIE)

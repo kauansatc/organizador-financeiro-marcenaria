@@ -5,10 +5,12 @@ No banco, os valores ficam em centavos inteiros (design D5).
 """
 
 from decimal import Decimal, InvalidOperation
+import re
 
 from app.dominio.erros import ErroValidacao
 
 CENTAVO = Decimal("0.01")
+_NUMERO_TEXTO = re.compile(r"^[+-]?\d+(?:[.,]\d+)?$")
 
 
 def parse_valor(valor: object, campo: str = "valor") -> Decimal:
@@ -19,9 +21,17 @@ def parse_valor(valor: object, campo: str = "valor") -> Decimal:
     """
     if valor is None or isinstance(valor, bool) or (isinstance(valor, str) and not valor.strip()):
         raise ErroValidacao(campo, "Informe o valor.")
-    if isinstance(valor, float):
-        valor = repr(valor)  # evita a representação binária longa do float
-    texto = str(valor).strip().replace(",", ".")
+    if isinstance(valor, str):
+        bruto = valor.strip()
+        if not _NUMERO_TEXTO.match(bruto):
+            raise ErroValidacao(campo, "O valor deve ser numérico.")
+        texto = bruto.replace(",", ".")
+        if "." in texto and len(texto.split(".", 1)[1]) > 2:
+            raise ErroValidacao(campo, "O valor deve ter no máximo 2 casas decimais.")
+    else:
+        if isinstance(valor, float):
+            valor = repr(valor)  # evita a representação binária longa do float
+        texto = str(valor).strip().replace(",", ".")
     try:
         numero = Decimal(texto)
     except InvalidOperation:

@@ -19,12 +19,18 @@ def agora_utc() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+LIMITE_BYTES_BCRYPT = 72
+
+
 def gerar_hash(senha: str) -> str:
     return bcrypt.hashpw(senha.encode(), bcrypt.gensalt()).decode()
 
 
 def senha_confere(senha: str, senha_hash: str) -> bool:
-    return bcrypt.checkpw(senha.encode(), senha_hash.encode())
+    senha_bytes = senha.encode()
+    if len(senha_bytes) > LIMITE_BYTES_BCRYPT:
+        return False
+    return bcrypt.checkpw(senha_bytes, senha_hash.encode())
 
 
 class ServicoAutenticacao:
@@ -38,8 +44,10 @@ class ServicoAutenticacao:
         if encontrado is None or not senha_confere(senha, encontrado[1]):
             raise NaoAutenticado(MENSAGEM_LOGIN_INVALIDO)
         usuario = encontrado[0]
+        agora = self.relogio()
+        self.usuarios.apagar_sessoes_expiradas(agora)
         token = secrets.token_urlsafe(32)
-        self.usuarios.criar_sessao(token, usuario.id, self.relogio() + DURACAO_SESSAO)
+        self.usuarios.criar_sessao(token, usuario.id, agora + DURACAO_SESSAO)
         return token, usuario
 
     def logout(self, token: str) -> None:

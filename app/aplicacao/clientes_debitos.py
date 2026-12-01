@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.dominio.debitos import (
@@ -34,6 +35,7 @@ class DebitoDetalhado:
 
 class ServicoClientesDebitos:
     def __init__(self, sessao: Session, hoje: date):
+        self._sessao = sessao
         self.clientes = ClienteRepo(sessao)
         self.debitos = DebitoRepo(sessao)
         self.hoje = hoje
@@ -46,17 +48,20 @@ class ServicoClientesDebitos:
         return self.clientes.listar()
 
     def renomear_cliente(self, id: int, nome) -> tuple[int, str]:
-        cliente = self.clientes.renomear(id, validar_nome_cliente(nome))
-        if cliente is None:
+        if self.clientes.obter(id) is None:
             raise NaoEncontrado(MSG_CLIENTE_NAO_ENCONTRADO)
-        return cliente
+        return self.clientes.renomear(id, validar_nome_cliente(nome))
 
     def excluir_cliente(self, id: int) -> None:
         if self.clientes.obter(id) is None:
             raise NaoEncontrado(MSG_CLIENTE_NAO_ENCONTRADO)
         if self.clientes.tem_debitos(id):
             raise Conflito(MSG_CLIENTE_COM_DEBITOS)
-        self.clientes.excluir(id)
+        try:
+            self.clientes.excluir(id)
+        except IntegrityError:
+            self._sessao.rollback()
+            raise Conflito(MSG_CLIENTE_COM_DEBITOS) from None
 
     # ----------------------------------------------------------- débitos
     def _detalhar(self, d: DebitoAReceber, nomes: dict[int, str] | None = None) -> DebitoDetalhado:

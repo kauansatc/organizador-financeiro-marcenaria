@@ -66,6 +66,10 @@ class UsuarioRepo:
         self.s.execute(delete(SessaoModelo).where(SessaoModelo.token == token))
         self.s.commit()
 
+    def apagar_sessoes_expiradas(self, agora: datetime) -> None:
+        self.s.execute(delete(SessaoModelo).where(SessaoModelo.expira_em <= agora))
+        self.s.commit()
+
 
 # ------------------------------------------------------------- despesas
 class DespesaRepo:

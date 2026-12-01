@@ -111,3 +111,18 @@ def test_duas_linhas_editar_desabilitado_e_excluir_em_lote(api_falsa):
     at.button(key="excluir_lanc").click().run()
     at.button(key="exclusao_confirmar").click().run()
     assert [c.args for c in api_falsa.excluir_lancamento.call_args_list] == [(1,), (2,)]
+
+
+def test_trocar_de_pagina_com_edicao_aberta_nao_quebra(api_falsa):
+    at = abrir(FINANCEIRO, PAGINA)
+    editar(at)
+    at.switch_page("paginas/clientes_debitos.py").run()
+    assert not at.exception, at.exception
+    assert "_edicao_pendente" not in at.session_state
+
+
+def test_salvar_edicao_limpa_selecao(api_falsa):
+    at = abrir(FINANCEIRO, PAGINA)
+    editar(at)
+    next(b for b in at.button if b.label == "Salvar alterações").click().run()
+    assert at.button(key="editar_lanc").disabled

@@ -147,3 +147,20 @@ def test_situacoes_misturadas_desabilitam_marcar_recebido(api_falsa):
     at = _dois_debitos(api_falsa, "RECEBIDO")
     assert at.button(key="receber_debito").disabled
     assert not any(b.key == "pendente_debito" for b in at.button)
+
+
+def test_marcar_recebido_limpa_selecao(api_falsa):
+    at = abrir(FINANCEIRO, PAGINA)
+    selecionar(at)
+    clicar(at, "receber_debito")
+    assert at.button(key="receber_debito").disabled
+    assert at.button(key="excluir_debito").disabled
+
+
+def test_trocar_de_pagina_com_edicao_de_debito_aberta_nao_quebra(api_falsa):
+    at = abrir(FINANCEIRO, PAGINA)
+    selecionar(at)
+    clicar(at, "editar_debito")
+    at.switch_page("paginas/lancamentos.py").run()
+    assert not at.exception, at.exception
+    assert "_edicao_pendente" not in at.session_state

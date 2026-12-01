@@ -99,8 +99,8 @@ def pagina_entrar(login: str = "", erro: str | None = None) -> str:
     return _PAGINA.format(
         login=html.escape(login),
         **CORES,
-    secundario=TEXTO_SECUNDARIO,
-    erro=f'<p class="erro" role="alert">{html.escape(erro)}</p>' if erro else "",
+        secundario=TEXTO_SECUNDARIO,
+        erro=f'<p class="erro" role="alert">{html.escape(erro)}</p>' if erro else "",
         # foco no campo que o usuário precisa preencher a seguir
         foco_login="" if login else "autofocus",
         foco_senha="autofocus" if login else "",
@@ -112,7 +112,7 @@ async def entrar(request: Request):
     if request.method == "GET":
         return HTMLResponse(pagina_entrar())
 
-    campos = parse_qs((await request.body()).decode("utf-8"))
+    campos = parse_qs((await request.body()).decode("utf-8", errors="replace"))
     login = campos.get("login", [""])[0]
     senha = campos.get("senha", [""])[0]
     try:
@@ -141,7 +141,7 @@ async def sair(request: Request):
         except ErroAPI:
             pass  # sessão já inválida na API: basta apagar o cookie
     destino = RedirectResponse("/entrar", status_code=303)
-    destino.delete_cookie(COOKIE, path="/")
+    destino.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax", secure=_cookie_seguro())
     return destino
 
 

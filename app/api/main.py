@@ -25,9 +25,15 @@ def criar_app(engine: Engine | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI):
+        engine_local = None
         if engine is None:
-            _configurar_banco(app, criar_engine())
-        yield
+            engine_local = criar_engine()
+            _configurar_banco(app, engine_local)
+        try:
+            yield
+        finally:
+            if engine_local is not None:
+                engine_local.dispose()
 
     app = FastAPI(title="Organizador Financeiro para Marcenaria", lifespan=ciclo_de_vida)
     if engine is not None:

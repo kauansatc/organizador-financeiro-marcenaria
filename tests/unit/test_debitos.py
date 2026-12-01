@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -39,6 +39,8 @@ def test_campos_obrigatorios_do_debito():
         validar_debito(1, "", "10", date(2026, 12, 10))
     with pytest.raises(ErroValidacao):
         validar_debito(1, "X", "10", None)
+    with pytest.raises(ErroValidacao):
+        validar_debito(1, "X", "10", datetime(2026, 12, 10, 9, 0))
     with pytest.raises(ErroValidacao):
         validar_debito(None, "X", "10", date(2026, 12, 10))
 

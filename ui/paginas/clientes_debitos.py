@@ -8,7 +8,7 @@ import streamlit as st
 from ui import cliente_api, componentes, formatos
 
 api = cliente_api.conectar()
-componentes.confirmar_exclusao()
+componentes.confirmar_exclusao("clientes_debitos")
 OBRIGATORIOS_DEBITO = {
     "cliente_id": "Cliente",
     "descricao": "Descrição",
@@ -59,9 +59,10 @@ def dialogo_editar_debito(d: dict) -> None:
         novos = campos_do_debito(f"editar_debito_{d['id']}", d)
         if st.form_submit_button("Salvar alterações", type="primary"):
             if componentes.conferir_obrigatorios(novos, OBRIGATORIOS_DEBITO) and componentes.chamar(
-                api.editar_debito, d["id"], novos, sucesso="Débito atualizado."
+                api.editar_debito, d["id"], novos, sucesso="Débito atualizado.", em_dialogo=True
             ):
                 componentes.encerrar_edicao()
+                componentes.limpar_selecoes()
                 st.rerun()
 
 
@@ -71,13 +72,14 @@ def dialogo_editar_cliente(c: dict) -> None:
         nome = st.text_input("Nome do cliente", value=c["nome"], max_chars=150, key=f"editar_cliente_{c['id']}_nome")
         if st.form_submit_button("Salvar alterações", type="primary"):
             if componentes.conferir_obrigatorios({"nome": nome}, OBRIGATORIOS_CLIENTE) and componentes.chamar(
-                api.editar_cliente, c["id"], nome, sucesso="Cliente atualizado."
+                api.editar_cliente, c["id"], nome, sucesso="Cliente atualizado.", em_dialogo=True
             ):
                 componentes.encerrar_edicao()
+                componentes.limpar_selecoes()
                 st.rerun()
 
 
-if (editando := componentes.edicao_pendente()) is not None:
+if (editando := componentes.edicao_pendente(("debito", "cliente"))) is not None:
     if editando["_tipo"] == "debito":
         dialogo_editar_debito(editando)
     else:
@@ -94,6 +96,7 @@ def _alterar_situacao(debitos: list[dict], status: str, sucesso: str) -> None:
         componentes.avisar(str(erro), "erro")
     else:
         componentes.avisar(sucesso)
+    componentes.limpar_selecoes()
     st.rerun()
 
 
@@ -194,6 +197,7 @@ if visao == "Débitos a receber":
         titulo=lambda d: d["descricao"],
         excluir=api.excluir_debito,
         acoes_extra=botao_situacao,
+        escopo="clientes_debitos",
         plural="débitos",
         total=f"Total {formatos.moeda(total)}",
         vazio="Nenhum débito para o filtro selecionado.",
@@ -219,6 +223,7 @@ else:
         titulo=lambda c: c["nome"],
         excluir=api.excluir_cliente,
         aviso_exclusao=AVISO_EXCLUSAO_CLIENTE,
+        escopo="clientes_debitos",
         plural="clientes",
         vazio="Nenhum cliente cadastrado.",
     )

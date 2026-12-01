@@ -15,6 +15,7 @@ from ui.cliente_api import ErroAPI
 _EXCLUSAO = "_exclusao_pendente"
 _EDICAO = "_edicao_pendente"
 _AVISO = "_aviso"
+_SESSAO_EXPIRADA = "_sessao_expirada"
 
 
 # ---------------------------------------------------------------- avisos
@@ -58,7 +59,16 @@ def pedir_novo_login(mensagem: str) -> None:
     st.stop()
 
 
-def chamar(funcao: Callable, *args, sucesso: str | None = None):
+def _expirar_em_dialogo() -> None:
+    """Dentro de @st.dialog, `st.stop()` só para o diálogo; rerun fecha tudo e bloqueia no app.py."""
+    encerrar_sessao()
+    st.session_state.pop(_EXCLUSAO, None)
+    st.session_state.pop(_EDICAO, None)
+    st.session_state[_SESSAO_EXPIRADA] = True
+    st.rerun()
+
+
+def chamar(funcao: Callable, *args, sucesso: str | None = None, em_dialogo: bool = False):
     """Executa uma chamada à API mostrando o erro em pt-BR.
 
     Sessão expirada (401) interrompe a página e oferece novo login. Devolve None em caso de erro.
@@ -67,6 +77,8 @@ def chamar(funcao: Callable, *args, sucesso: str | None = None):
         resultado = funcao(*args)
     except ErroAPI as erro:
         if erro.status == 401:
+            if em_dialogo:
+                _expirar_em_dialogo()
             encerrar_sessao()
             pedir_novo_login("Sua sessão expirou. Entre novamente para continuar.")
         st.error(erro.mensagem)
@@ -77,9 +89,15 @@ def chamar(funcao: Callable, *args, sucesso: str | None = None):
 
 
 # ---------------------------------------------------- confirmação (DEF-03)
-def pedir_exclusao(descricao: str, acao: Callable[..., None], *args, aviso: str | None = None) -> None:
+def pedir_exclusao(
+    descricao: str,
+    acao: Callable[..., None],
+    *args,
+    aviso: str | None = None,
+    escopo: str | None = None,
+) -> None:
     """Registra o pedido de exclusão; nada é apagado até o usuário confirmar no diálogo."""
-    st.session_state[_EXCLUSAO] = (descricao, acao, args, aviso)
+    st.session_state[_EXCLUSAO] = (descricao, acao, args, aviso, escopo)
 
 
 def _cancelar() -> None:
@@ -87,14 +105,18 @@ def _cancelar() -> None:
 
 
 def _confirmar() -> None:
-    descricao, acao, args, _ = st.session_state.pop(_EXCLUSAO)
+    descricao, acao, args, *_ = st.session_state.pop(_EXCLUSAO)
     try:
         acao(*args)
-    except Exception as erro:  # mensagem da API em pt-BR
+    except ErroAPI as erro:
+        if erro.status == 401:
+            _expirar_em_dialogo()
+        avisar(erro.mensagem, "erro")
+    except Exception as erro:  # mensagem da API em pt-BR (ex.: ErroLote)
         avisar(str(erro), "erro")
     else:
         avisar(f"Excluído: {descricao}.")
-    _limpar_selecoes()  # mesmo com recusa parcial num lote, as posições da tabela mudaram
+    limpar_selecoes()  # mesmo com recusa parcial num lote, as posições da tabela mudaram
 
 
 class ErroLote(Exception):
@@ -109,7 +131,13 @@ def descrever(nomes: list[str], plural: str = "registros") -> str:
     return f"{len(nomes)} {plural} ({mostrados})"
 
 
-def em_lote(acao: Callable[[int], None], registros: list[dict], titulo: Callable[[dict], str]) -> None:
+def em_lote(
+    acao: Callable[[int], None],
+    registros: list[dict],
+    titulo: Callable[[dict], str],
+    *,
+    em_dialogo: bool = False,
+) -> None:
     """Aplica `acao(id)` a cada registro (a API não tem operação em lote).
 
     Continua depois de uma recusa e, no fim, levanta ErroLote com os que não passaram.
@@ -120,6 +148,8 @@ def em_lote(acao: Callable[[int], None], registros: list[dict], titulo: Callable
             acao(r["id"])
         except ErroAPI as erro:
             if erro.status == 401:  # sessão expirou no meio do lote: igual a `chamar`
+                if em_dialogo:
+                    _expirar_em_dialogo()
                 encerrar_sessao()
                 pedir_novo_login("Sua sessão expirou. Entre novamente para continuar.")
             recusas.append(f"{titulo(r)} ({erro.mensagem})")
@@ -149,11 +179,15 @@ def _dialogo_exclusao(descricao: str, aviso: str | None) -> None:
         st.rerun()
 
 
-def confirmar_exclusao() -> None:
-    """Abre o diálogo se houver exclusão pendente. Chamar uma vez por página."""
+def confirmar_exclusao(escopo: str | None = None) -> None:
+    """Abre o diálogo se houver exclusão pendente para este escopo. Chamar uma vez por página."""
     pendente = st.session_state.get(_EXCLUSAO)
-    if pendente is not None:
-        _dialogo_exclusao(pendente[0], pendente[3])
+    if pendente is None:
+        return
+    if pendente[4] != escopo:
+        st.session_state.pop(_EXCLUSAO, None)
+        return
+    _dialogo_exclusao(pendente[0], pendente[3])
 
 
 # -------------------------------------------------------- edição (U5)
@@ -163,8 +197,15 @@ def pedir_edicao(registro: dict) -> None:
     st.rerun()
 
 
-def edicao_pendente() -> dict | None:
-    return st.session_state.get(_EDICAO)
+def edicao_pendente(tipos: str | tuple[str, ...] | None = None) -> dict | None:
+    pendente = st.session_state.get(_EDICAO)
+    if pendente is None or tipos is None:
+        return pendente
+    aceitos = (tipos,) if isinstance(tipos, str) else tipos
+    if pendente.get("_tipo") not in aceitos:
+        st.session_state.pop(_EDICAO, None)
+        return None
+    return pendente
 
 
 def encerrar_edicao() -> None:
@@ -177,12 +218,15 @@ _VERSAO_TABELAS = "_versao_tabelas"
 
 
 def chave_tabela(chave: str) -> str:
-    """Chave do `st.dataframe` de uma lista. Muda depois de uma exclusão para limpar a seleção."""
+    """Chave do `st.dataframe` de uma lista. Muda depois de uma mutação para limpar a seleção."""
     return f"tabela_{chave}_{st.session_state.get(_VERSAO_TABELAS, 0)}"
 
 
-def _limpar_selecoes() -> None:
+def limpar_selecoes() -> None:
     st.session_state[_VERSAO_TABELAS] = st.session_state.get(_VERSAO_TABELAS, 0) + 1
+
+
+_limpar_selecoes = limpar_selecoes
 
 
 def _cor_situacao(texto: str) -> str:
@@ -200,6 +244,7 @@ def tabela_registros(
     excluir: Callable[[int], None],
     acoes_extra: Callable[[list[dict]], None] | None = None,
     aviso_exclusao: str | None = None,
+    escopo: str | None = None,
     plural: str = "registros",
     total: str | None = None,
     vazio: str = "Nenhum registro.",
@@ -248,10 +293,18 @@ def tabela_registros(
             acoes_extra(selecionados)
     if excluir_clicado and selecionados:
         if len(selecionados) == 1:
-            pedir_exclusao(titulo(selecionados[0]), excluir, selecionados[0]["id"], aviso=aviso_exclusao)
+            pedir_exclusao(titulo(selecionados[0]), excluir, selecionados[0]["id"], aviso=aviso_exclusao, escopo=escopo)
         else:
             nomes = descrever([titulo(r) for r in selecionados], plural)
-            pedir_exclusao(nomes, em_lote, excluir, selecionados, titulo, aviso=aviso_exclusao)
+            pedir_exclusao(
+                nomes,
+                lambda ac, regs, tit: em_lote(ac, regs, tit, em_dialogo=True),
+                excluir,
+                selecionados,
+                titulo,
+                aviso=aviso_exclusao,
+                escopo=escopo,
+            )
         st.rerun()
     return selecionados[0] if editar else None
 

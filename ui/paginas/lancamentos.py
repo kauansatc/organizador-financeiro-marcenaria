@@ -9,7 +9,7 @@ from ui import cliente_api, componentes, formatos
 from ui.formatos import ROTULOS_CATEGORIA
 
 api = cliente_api.conectar()
-componentes.confirmar_exclusao()
+componentes.confirmar_exclusao("lancamentos")
 CATEGORIAS = list(ROTULOS_CATEGORIA)
 OBRIGATORIOS = {
     "categoria": "Categoria",
@@ -52,13 +52,14 @@ def dialogo_editar(l: dict) -> None:
         novos = campos_do_lancamento(f"editar_{l['id']}", l)
         if st.form_submit_button("Salvar alterações", type="primary"):
             if componentes.conferir_obrigatorios(novos, OBRIGATORIOS) and componentes.chamar(
-                api.editar_lancamento, l["id"], novos, sucesso="Lançamento atualizado."
+                api.editar_lancamento, l["id"], novos, sucesso="Lançamento atualizado.", em_dialogo=True
             ):
                 componentes.encerrar_edicao()
+                componentes.limpar_selecoes()
                 st.rerun()
 
 
-if (editando := componentes.edicao_pendente()) is not None:
+if (editando := componentes.edicao_pendente("lancamento")) is not None:
     dialogo_editar(editando)
 
 st.title("Lançamentos", anchor=False)
@@ -86,9 +87,10 @@ editar = componentes.tabela_registros(
     lambda l: {"Descrição": l["descricao"], "Categoria": ROTULOS_CATEGORIA[l["categoria"]], "Valor": l["valor"]},
     titulo=lambda l: l["descricao"],
     excluir=api.excluir_lancamento,
+    escopo="lancamentos",
     plural="lançamentos",
     total=f"Total {formatos.moeda(total)}",
     vazio="Nenhum lançamento para o filtro selecionado.",
 )
 if editar is not None:
-    componentes.pedir_edicao(editar)
+    componentes.pedir_edicao({**editar, "_tipo": "lancamento"})

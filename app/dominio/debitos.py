@@ -1,7 +1,7 @@
 """Débitos a receber de clientes (RF04, RF05, RN03, RN-D04)."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 
@@ -53,7 +53,7 @@ def validar_debito(
     numero = parse_valor(valor)
     if numero <= 0:
         raise ErroValidacao("valor", "O valor do débito deve ser maior que zero.")
-    if not isinstance(previsao_pagamento, date):
+    if not isinstance(previsao_pagamento, date) or isinstance(previsao_pagamento, datetime):
         raise ErroValidacao("previsao_pagamento", "Informe a previsão de pagamento.")
     return DebitoAReceber(
         cliente_id=cliente_id,

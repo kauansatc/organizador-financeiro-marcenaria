@@ -54,3 +54,29 @@ def test_401_durante_o_uso_interrompe_a_pagina(api_falsa):
     at = abrir(FINANCEIRO)
     assert any("expirou" in w.value for w in at.warning)
     assert "usuario" not in at.session_state
+
+
+def test_401_em_dialogo_de_edicao_encerra_e_bloqueia_pagina(api_falsa):
+    api_falsa.editar_lancamento.side_effect = ErroAPI(401, "Sessão inválida ou expirada.")
+    at = abrir(FINANCEIRO)
+    at.session_state["tabela_lanc_0"] = {"selection": {"rows": [0], "columns": [], "cells": []}}
+    at.run()
+    at.button(key="editar_lanc").click().run()
+    next(b for b in at.button if b.label == "Salvar alterações").click().run()
+    assert not at.exception, at.exception
+    assert "usuario" not in at.session_state
+    assert any("expirou" in w.value for w in at.warning)
+    assert not at.dataframe
+
+
+def test_401_em_dialogo_de_exclusao_encerra_e_bloqueia_pagina(api_falsa):
+    api_falsa.excluir_lancamento.side_effect = ErroAPI(401, "Sessão inválida ou expirada.")
+    at = abrir(FINANCEIRO)
+    at.session_state["tabela_lanc_0"] = {"selection": {"rows": [0], "columns": [], "cells": []}}
+    at.run()
+    at.button(key="excluir_lanc").click().run()
+    at.button(key="exclusao_confirmar").click().run()
+    assert not at.exception, at.exception
+    assert "usuario" not in at.session_state
+    assert any("expirou" in w.value for w in at.warning)
+    assert not at.dataframe
